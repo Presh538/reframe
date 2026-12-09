@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { SCULPT_3D } from '@/lib/features'
 import { AnimatePresence } from 'motion/react'
@@ -468,19 +468,60 @@ function InfoModal({ onClose }: { onClose: () => void }) {
   )
 }
 
+// The start card is laid out at its Figma size. On short or narrow windows it
+// is scaled down as a whole, so the whole card, including the upload button in
+// its bottom corner, is visible without scrolling.
+const START_CARD_W = 554
+const START_CARD_H = 602
+const START_CARD_TOP = 159 // design gap above the card, when there's room
+const START_CARD_MARGIN = 16 // minimum space kept around the card
+
+function fitStartCard(w: number, h: number) {
+  const scale = Math.min(
+    1,
+    (w - START_CARD_MARGIN * 2) / START_CARD_W,
+    (h - START_CARD_MARGIN * 2) / START_CARD_H,
+  )
+  const cardH = START_CARD_H * scale
+  // Keep the design gap when it fits; otherwise centre the card in what's left.
+  const top = Math.max(START_CARD_MARGIN, Math.min(START_CARD_TOP, (h - cardH) / 2))
+  return { scale: Math.max(scale, 0.3), top }
+}
+
 function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowseLibrary: () => void; onTryExample: () => void; onUpload: () => void }) {
+  const backdropRef = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState({ scale: 1, top: START_CARD_TOP })
+
+  // Measured before paint, so a short window never shows the full-size card first.
+  useLayoutEffect(() => {
+    const el = backdropRef.current
+    if (!el) return
+    const update = () => {
+      const next = fitStartCard(el.clientWidth, el.clientHeight)
+      setFit(prev => (prev.scale === next.scale && prev.top === next.top ? prev : next))
+    }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
   return (
     <motion.div
-      className={`absolute inset-0 flex items-start justify-center select-none ${modalBackdropStyles.backdrop}`}
+      ref={backdropRef}
+      className={`absolute inset-0 flex items-start justify-center select-none overflow-hidden ${modalBackdropStyles.backdrop}`}
       style={{
         zIndex: 35,
-        paddingTop: 159,
+        paddingTop: fit.top,
       }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.18 }}
     >
+      {/* Takes the card's scaled size in layout; the card inside is scaled to match. */}
+      <div style={{ width: START_CARD_W * fit.scale, height: START_CARD_H * fit.scale, flexShrink: 0 }}>
+      <div style={{ width: START_CARD_W, height: START_CARD_H, transform: `scale(${fit.scale})`, transformOrigin: 'top left' }}>
       <motion.div
         className={modalSurfaceStyles.surface}
         initial={{ opacity: 0, y: 12 }}
@@ -489,8 +530,8 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
         style={{
           position: 'relative',
-          width: 554,
-          height: 602,
+          width: START_CARD_W,
+          height: START_CARD_H,
           overflow: 'hidden',
         }}
       >
@@ -609,6 +650,8 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
           <img src="/figma-icons/plus.svg" alt="" width={34} height={34} />
         </motion.button>
       </motion.div>
+      </div>
+      </div>
     </motion.div>
   )
 }
