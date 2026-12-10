@@ -12,11 +12,11 @@
 export type SitePage = { path: string; label: string; updated: string }
 
 export const LANDING_PAGES: SitePage[] = [
-  { path: '/animate-svg-with-ai',   label: 'Animate SVG with AI',   updated: '2026-11-08' },
-  { path: '/svg-to-gif',            label: 'SVG to GIF',            updated: '2026-11-08' },
-  { path: '/svg-to-lottie',         label: 'SVG to Lottie',         updated: '2026-11-08' },
-  { path: '/free-svg-animator',     label: 'Free SVG animator',     updated: '2026-11-08' },
-  { path: '/animated-svg-logo',     label: 'Animated SVG logo',     updated: '2026-11-08' },
+  { path: '/animate-svg-with-ai',   label: 'Animate SVG with AI',   updated: '2026-11-24' },
+  { path: '/svg-to-gif',            label: 'SVG to GIF',            updated: '2026-11-24' },
+  { path: '/svg-to-lottie',         label: 'SVG to Lottie',         updated: '2026-11-24' },
+  { path: '/free-svg-animator',     label: 'Free SVG animator',     updated: '2026-11-24' },
+  { path: '/animated-svg-logo',     label: 'Animated SVG logo',     updated: '2026-11-24' },
   { path: '/svg-loading-animation', label: 'SVG loading animation', updated: '2026-11-08' },
   { path: '/animate-svg-icon',      label: 'Animate SVG icon',      updated: '2026-11-08' },
   { path: '/lottie-react',          label: 'Lottie in React',       updated: '2026-11-23' },
@@ -31,4 +31,4 @@ export const LEGAL_PAGES: SitePage[] = [
 ]
 
 /** When the homepage's indexable content (metadata, intro) last changed. */
-export const HOME_UPDATED = '2026-11-08'
+export const HOME_UPDATED = '2026-11-24'
