@@ -1,12 +1,13 @@
 // Content for svg-loading-animation, shared by the page and its social image.
 import type { LandingConfig } from '@/components/seo/Landing'
+import { IS_IT_FREE } from '@/lib/seo/offer-copy'
 
 export const config: LandingConfig = {
   path: '/svg-loading-animation',
   eyebrow: 'Loaders & spinners',
   title: 'SVG Loading Animation Maker — Free Spinners | Reframe',
   description:
-    'Make an SVG loading animation or spinner in your browser. Animate with AI or a preset, then export Lottie JSON or a transparent GIF. Free, no account.',
+    'Make an SVG loading animation or spinner in your browser. Animate with AI or a preset, then export Lottie JSON or a transparent GIF. Free to try.',
   h1: 'Make an SVG loading animation',
   heroSubhead:
     'Turn an icon or mark into a loader. Animate it with a prompt or a preset, loop it continuously, and export Lottie JSON to drop straight into your app — or a transparent GIF if you need a file.',
@@ -28,10 +29,10 @@ export const config: LandingConfig = {
     ['How do I make an SVG loading spinner?', 'Upload an SVG to Reframe, animate it with an AI prompt or a preset, set the loop to continuous, then export Lottie JSON or a GIF.'],
     ['Can I loop the animation forever?', 'Yes. Set the loop to continuous and the animation repeats until it is removed from the page.'],
     ['What format should a web loader be?', 'Lottie JSON is usually best: it is vector-based, small, loops cleanly and plays with standard players. A transparent GIF works when you need a single file with no player.'],
-    ['Is it free?', 'Yes, with no account required. Lottie exports are never watermarked. GIF and WebM exports carry a small Reframe watermark on the free tier, removed by one AI credit per export or by Pro.'],
+    ['Is it free?', IS_IT_FREE],
   ],
   finalHeading: 'Build your loader',
-  finalSubhead: 'Animate an SVG, loop it, and export Lottie JSON — free, in your browser.',
+  finalSubhead: 'Animate an SVG, loop it, and export Lottie JSON, in your browser.',
   breadcrumbName: 'SVG loading animation',
   howToName: 'How to make an SVG loading animation',
   howToDescription: 'Animate an SVG into a looping loader and export it as Lottie JSON or a GIF.',

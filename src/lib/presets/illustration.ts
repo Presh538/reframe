@@ -81,7 +81,7 @@ export const illustrationPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.05   // tight 50 ms stagger
         const kf = p.direction === 'out' ? 'rf-ss-out' : 'rf-ss-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both`, delay)
       })
     },
   },
@@ -143,7 +143,7 @@ export const illustrationPresets: Preset[] = [
         }
       `)
       const kf = p.direction === 'out' ? 'rf-lm-out' : 'rf-lm-in'
-      B.anim(el as unknown as SVGElement, `${kf} ${d} ${p.delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, p.delay)
+      B.anim(el as unknown as SVGElement, `${kf} ${d} ${p.delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, p.delay)
     },
   },
 
@@ -175,7 +175,7 @@ export const illustrationPresets: Preset[] = [
         e.style.transformOrigin = 'center'
         const delay = p.delay + i * 0.09
         const kf = p.direction === 'out' ? 'rf-hue-out' : 'rf-hue-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },

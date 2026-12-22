@@ -4,6 +4,8 @@ import { useUser } from '@clerk/nextjs'
 import { useEffect, useRef } from 'react'
 import { useEntitlements } from '@/lib/billing/useEntitlements'
 import { useToast } from '@/components/ui/Toast'
+import { trackSignedUp } from '@/lib/analytics'
+import { FREE_CLEAN_EXPORTS_PER_MONTH } from '@/lib/billing/offer'
 
 /**
  * Greets a brand-new account, once.
@@ -50,9 +52,10 @@ export function SignUpWelcome() {
     }
 
     fired.current = true
+    trackSignedUp()
     toast(
       credits > 0
-        ? `Account created — ${credits} AI credits to get you started`
+        ? `Account created. You have ${credits} AI credits and ${FREE_CLEAN_EXPORTS_PER_MONTH} clean exports a month`
         : 'Account created',
       'success',
     )

@@ -1,3 +1,4 @@
+import { FREE_CLEAN_EXPORTS_PER_MONTH, PROJECT_PASS_AI_CREDITS, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
 import type { Metadata } from 'next'
 import { LegalPage } from '@/components/legal/LegalPage'
 import { LEGAL } from '@/components/legal/legal-config'
@@ -14,7 +15,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      summary="You own what you make. AI credits pay for AI generations and come back if one fails. Subscriptions renew monthly and you can cancel anytime. Payments are handled by Polar."
+      summary="You own what you make. A free account includes 3 clean exports a month. AI credits pay for AI generations and come back if one fails. Subscriptions renew monthly and you can cancel anytime. Payments are handled by Polar."
     >
       <p>
         These terms govern your use of {LEGAL.product} at {LEGAL.site}, operated by {LEGAL.operator}. By using
@@ -25,8 +26,10 @@ export default function TermsPage() {
       <p>
         Reframe is a browser-based tool for animating SVG files, with presets, AI-assisted animation and export.
         Much of it is free to use without an account; some features, such as additional AI generations, require an
-        account or a purchase. GIF and WebM exports made on the free tier include a small Reframe watermark. Spending one credit removes it
-        from a single export, and a Pro subscription removes it from every export. We may add, change or remove features over time.
+        account or a purchase. A free account includes {FREE_CLEAN_EXPORTS_PER_MONTH} exports without a watermark each calendar month (UTC),
+        in any format. Beyond that, and without an account, GIF and WebM exports include a small Reframe watermark, and
+        Lottie and SVG exports aren’t available. A Project Pass or a Pro subscription lifts these limits as described
+        in section 4. We may add, change or remove features over time.
       </p>
 
       <h2>2. Your account</h2>
@@ -38,7 +41,7 @@ export default function TermsPage() {
 
       <h2>3. AI credits</h2>
       <ul>
-        <li>Each AI generation uses one credit. One credit also removes the Reframe watermark from a single GIF or WebM export.</li>
+        <li>Each AI generation uses one credit. Credits aren’t used for exports.</li>
         <li>If a generation fails or produces nothing usable, the credit is returned.</li>
         <li>Free visitors get a small daily allowance; new accounts receive a one-time set of free credits.</li>
         <li><strong>Credit packs</strong> you buy don’t expire.</li>
@@ -61,6 +64,12 @@ export default function TermsPage() {
           anytime from <strong>your avatar → Billing → Manage billing</strong>.
         </li>
         <li>After you cancel, you keep access until the end of the period you’ve paid for.</li>
+        <li>
+          A <strong>Project Pass</strong> is a one-off purchase. For {PROJECT_PASS_DAYS} days from payment it covers unlimited exports
+          without a watermark for one artwork, which is the first one you export after buying it, including revised
+          versions of that file. It also adds {PROJECT_PASS_AI_CREDITS} AI credits that expire with it.
+        </li>
+        <li>A <strong>Pro</strong> subscription covers unlimited exports without a watermark while it is active.</li>
         <li>
           Refunds are handled case by case and wherever required by law. If a purchase is refunded, its unused
           credits are removed.

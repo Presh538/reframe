@@ -1,16 +1,21 @@
 jest.mock('server-only', () => ({}))
-import { exportFeedback } from '@/lib/billing/export-credit-client'
+import { exportFeedback, type ExportPermit } from '@/lib/billing/export-credit-client'
 
-it('tells a paying export what it cost', () => {
-  expect(exportFeedback({ watermark: false, operationId: 'op-1' })).toEqual({
-    message: 'Exported watermark-free — 1 credit used', type: 'success',
-  })
+const permit = (overrides: Partial<ExportPermit>): ExportPermit =>
+  ({ allowed: true, watermark: false, via: null, operationId: null, freeRemaining: null, reason: null, ...overrides })
+
+it('says how many free exports are left', () => {
+  expect(exportFeedback(permit({ via: 'free', operationId: 'op-1', freeRemaining: 2 }))?.message).toMatch(/2 of 3 free left/)
+  expect(exportFeedback(permit({ via: 'free', operationId: 'op-1', freeRemaining: 0 }))?.message).toMatch(/last free one/)
 })
 it('explains the watermark rather than leaving it unexplained', () => {
-  const note = exportFeedback({ watermark: true, operationId: null })
+  const note = exportFeedback(permit({ watermark: true, reason: 'limit' }))
   expect(note?.type).toBe('info')
   expect(note?.message).toMatch(/watermark/i)
 })
+it('tells a signed-out visitor how to lose the watermark', () => {
+  expect(exportFeedback(permit({ watermark: true, reason: 'sign_in' }))?.message).toMatch(/sign in/i)
+})
 it('says nothing to Pro, who paid not to think about it', () => {
-  expect(exportFeedback({ watermark: false, operationId: null })).toBeNull()
+  expect(exportFeedback(permit({ via: 'pro' }))).toBeNull()
 })

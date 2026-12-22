@@ -4,7 +4,7 @@ import { useRef, useEffect, useCallback, useState, type DragEvent, type ChangeEv
 import { motion } from 'motion/react'
 import { useEditorStore, selectSvgReady, liveSvgRef } from '@/lib/store/editor'
 import { getPreset } from '@/lib/presets'
-import { clearAnimations, computeSequenceDuration, hasMeaningfulGroups } from '@/lib/svg/animate'
+import { animatedElements, clearAnimations, computeCycleDuration, hasMeaningfulGroups } from '@/lib/svg/animate'
 import DOMPurify from 'dompurify'
 import { validateSvgFile, sanitizeSvgClient, normalizeSvgElement, extractLayerInfo } from '@/lib/svg/sanitize'
 import { autoGroupSvg } from '@/lib/svg/autoGroup'
@@ -32,7 +32,6 @@ export function PreviewStage() {
 
   // ── Store subscriptions ───────────────────────────────────────
   const svgSource      = useEditorStore(s => s.svgSource)
-  const svgFileName    = useEditorStore(s => s.svgFileName)
   const activePresetId = useEditorStore(s => s.activePresetId)
   const customAnimationPlan = useEditorStore(s => s.customAnimationPlan)
   const params         = useEditorStore(s => s.params)
@@ -44,6 +43,7 @@ export function PreviewStage() {
   const isPanMode      = useEditorStore(s => s.isPanMode)
 
   const setSvgSource    = useEditorStore(s => s.setSvgSource)
+  const setGroupedSource = useEditorStore(s => s.setGroupedSource)
   const setActivePreset = useEditorStore(s => s.setActivePreset)
   const setPlaying        = useEditorStore(s => s.setPlaying)
   const setZoom           = useEditorStore(s => s.setZoom)
@@ -64,7 +64,7 @@ export function PreviewStage() {
   isPlayingRef.current     = isPlaying
 
   // Tracks which svgSource string has already been auto-grouped so we never
-  // loop: if autoGroupSvg runs and calls setSvgSource, the effect re-fires with
+  // loop: if autoGroupSvg runs and calls setGroupedSource, the effect re-fires with
   // the new source. On that second run this ref matches the original source (not
   // the new one), so we skip auto-grouping and apply the preset normally.
   const autoGroupedSourceRef = useRef<string | null>(null)
@@ -96,12 +96,8 @@ export function PreviewStage() {
     const loop = paramsRef.current.loop
     if (loop === 'once') return
 
-    const totalMs = computeSequenceDuration(svgRef.current)
-    // 'bounce' plays forward→backward (2 CSS iterations), so wait 2× duration.
-    // 'in-out' also runs 2 iterations (forward + reverse in once mode), so same rule.
-    // computeSequenceDuration captures the per-element duration; we double it here.
-    const direction = paramsRef.current.direction
-    const waitMs = (loop === 'bounce' || direction === 'in-out') ? totalMs * 2 : totalMs
+    // Includes the return pass of 'bounce' and 'in-out'.
+    const waitMs = computeCycleDuration(svgRef.current)
 
     loopTimerRef.current = setTimeout(() => {
       if (!svgRef.current || !isPlayingRef.current) return
@@ -111,7 +107,7 @@ export function PreviewStage() {
       // Since all DOM writes happen in one synchronous JS task the browser never
       // paints the intermediate 'none' state.
       const svgEl = svgRef.current
-      const animEls = Array.from(svgEl.querySelectorAll<SVGElement>('[data-rf-anim]'))
+      const animEls = animatedElements(svgEl)
       const savedAnimations = animEls.map(el => el.style.animation)
       const savedDelays     = animEls.map(el => parseFloat(el.getAttribute('data-rf-delay') ?? '0'))
 
@@ -319,7 +315,7 @@ export function PreviewStage() {
         const result = autoGroupSvg(svgRef.current)
         if (result) {
           const layers = extractLayerInfo(svgRef.current)
-          setSvgSource(result.svg, svgFileName, layers)
+          setGroupedSource(result.svg, layers)
           toast(`${result.groupCount} animation layers detected`, 'info')
           return   // wait for the next render — preset applied then
         }
@@ -356,7 +352,7 @@ export function PreviewStage() {
     const check = () => {
       if (!svgRef.current) return
       if (paramsRef.current.loop !== 'once') return  // loop/bounce handled by JS timer
-      const els = Array.from(svgRef.current.querySelectorAll<SVGElement>('[data-rf-anim]'))
+      const els = animatedElements(svgRef.current)
       if (!els.length) return
       const allDone = els.every(el => el.getAnimations().every(a => a.playState === 'finished' || a.playState === 'idle'))
       if (allDone) {
@@ -371,7 +367,7 @@ export function PreviewStage() {
   // ── Play / pause ──────────────────────────────────────────────
   useEffect(() => {
     if (!svgRef.current) return
-    const els = Array.from(svgRef.current.querySelectorAll<SVGElement>('[data-rf-anim]'))
+    const els = animatedElements(svgRef.current)
     if (isPlaying) {
       if (finishedRef.current) {
         // The sequence had played to its end — Play means "replay from frame 0".

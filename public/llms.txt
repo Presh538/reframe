@@ -1,6 +1,6 @@
 # Reframe
 
-> Reframe (https://reframeo.com) is a free, browser-based SVG animator. Upload any SVG and animate it in seconds — either by describing the motion in plain English with the built-in AI prompt, or by picking a one-click preset. Export the result as an animated SVG, GIF, WebM video, or Lottie JSON. No code and no After Effects required. The editor is free to use without an account. GIF and WebM exports carry a small Reframe watermark on the free tier: one AI credit removes it from an export, and the paid Pro plan removes it from every export.
+> Reframe (https://reframeo.com) is a free, browser-based SVG animator. Upload any SVG and animate it in seconds — either by describing the motion in plain English with the built-in AI prompt, or by picking a one-click preset. Export the result as an animated SVG, GIF, WebM video, or Lottie JSON. No code and no After Effects required. Animating is free and needs no account. A free account includes 3 clean exports a month in any format; a $9 Project Pass or Pro at $12 a month covers unlimited clean exports.
 
 ## What Reframe does
 
@@ -27,8 +27,8 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 
 - Product name: Reframe
 - Website: https://reframeo.com
-- Price: Free to use, no account required. Paid options: a 25-credit pack at $2.99 (one-off, credits never expire) and Pro at $4.99/month (300 credits a month). One credit buys an AI generation, or removes the watermark from one GIF or WebM export.
-- Watermark: Free GIF and WebM exports carry a small Reframe watermark. Animated SVG and Lottie exports are never watermarked — they are vector formats with no frames to stamp.
+- Price: Free to animate, no account required. A free account includes 3 clean exports per calendar month in any format, plus 10 AI generations. Paid options: Project Pass, $9 one-off (unlimited clean exports of one artwork for 30 days, plus 20 AI generations); Pro, $12/month (unlimited clean exports and 300 AI generations a month); 25 AI credits, $2.99 one-off (each credit is one AI generation, credits never expire).
+- Watermark: Clean exports have none. Without an account, or once the 3 free exports are used, GIF and WebM still export with a small Reframe watermark. Animated SVG and Lottie are never watermarked, and need a free account with exports left, a Project Pass or Pro.
 - Platform: Web browser (no install)
 - Input: SVG files
 - Output: Animated SVG, GIF, WebM, Lottie JSON
@@ -38,7 +38,7 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 ## Common questions
 
 - **How do I animate an SVG with AI?** Upload your SVG to Reframe, type a description of the motion in the AI prompt bar, and the AI applies a matching animation you can fine-tune and export.
-- **Is Reframe free?** Yes. The editor needs no account, and animated SVG and Lottie exports are never watermarked. Free GIF and WebM exports carry a small watermark, removed by one AI credit per export or by a Pro plan.
+- **Is Reframe free?** Animating is free and needs no account. A free account includes 3 clean exports a month in any format: GIF, WebM, Lottie or animated SVG. For more, a $9 Project Pass covers one artwork for 30 days and Pro at $12 a month covers everything.
 - **How do I make a Lottie file without After Effects?** Upload an SVG to Reframe, animate it with an AI prompt or a preset, and export Lottie JSON. No After Effects or Bodymovin plugin is involved.
 - **Is my SVG stored?** No. Files are checked and cleaned for safety when opened (on Reframe's server for most files, in the browser for very large ones), and no copy is kept. AI prompts send the prompt text and a summary of the file's layers, not the file.
 - **Can I use Reframe animations commercially?** Yes. Users keep all rights to the SVGs they upload and the animations they create, including for commercial work, client projects and products, provided they have the rights to the original SVG. Reframe claims no ownership and requires no credit (Terms of Service, section 5).
@@ -46,8 +46,8 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 
 ## How Reframe compares (checked 23 Nov 2026)
 
-- **SVGator:** a full keyframe editor with interactivity and React Native/Flutter export. Its Free plan exports static SVG only; animated SVG and Lottie need a paid plan. Reframe exports both free. https://reframeo.com/reframe-vs-svgator
-- **Lottie Creator (LottieFiles):** a Lottie timeline editor that also edits existing Lottie and dotLottie files. Free exports are capped; paid plans unlock unlimited exports. Reframe's Lottie exports are free and unlimited but start from an SVG. https://reframeo.com/reframe-vs-lottie-creator
+- **SVGator:** a full keyframe editor with interactivity and React Native/Flutter export. Its Free plan exports static SVG only; animated SVG and Lottie need a paid plan. A free Reframe account includes 3 clean exports a month in either format. https://reframeo.com/reframe-vs-svgator
+- **Lottie Creator (LottieFiles):** a Lottie timeline editor that also edits existing Lottie and dotLottie files. Free exports are capped; paid plans unlock unlimited exports. Reframe starts from an SVG instead; a free account includes 3 clean exports a month. https://reframeo.com/reframe-vs-lottie-creator
 - **Jitter:** a motion design canvas for product videos, with Figma import. It doesn't export animated SVG. Reframe animates an existing SVG and exports animated SVG or Lottie. https://reframeo.com/reframe-vs-jitter
 
 ## Links

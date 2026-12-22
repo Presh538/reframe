@@ -69,6 +69,56 @@ export function trackExportFailed(props: {
   capture('export_failed', props)
 }
 
+// ── Paying ────────────────────────────────────────────────────────
+// The path from "this costs something" to "paid". Polar's webhook and the
+// orders table stay the record of what was actually bought.
+
+/** Fired once when a session creates its account. */
+export function trackSignedUp() {
+  capture('signed_up')
+}
+
+/** Fired when the export dialog shows someone a limit they have hit. */
+export function trackExportLimitShown(props: {
+  kind:   'sign_in' | 'limit'
+  format: string
+}) {
+  capture('export_limit_shown', props)
+}
+
+/** Fired when the upgrade modal opens. */
+export function trackUpgradeOfferViewed(props: {
+  source: string
+  plan:   string
+}) {
+  capture('upgrade_offer_viewed', props)
+}
+
+/** Fired when someone presses the button to buy a plan. */
+export function trackPlanSelected(props: {
+  plan:     string
+  source:   string
+  signedIn: boolean
+}) {
+  capture('plan_selected', props)
+}
+
+/** Fired just before leaving for Polar. */
+export function trackCheckoutStarted(props: {
+  productKey: string
+  source:     string
+}) {
+  capture('checkout_started', props)
+}
+
+/** Fired on return, once our server confirms the payment. */
+export function trackPurchaseCompleted(props: {
+  productKey: string
+  source:     string
+}) {
+  capture('purchase_completed', props)
+}
+
 // ── Share ─────────────────────────────────────────────────────────
 
 /** Fired when a share token is successfully created and copied. */

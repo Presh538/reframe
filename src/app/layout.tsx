@@ -5,6 +5,8 @@ import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import { ToastProvider }     from '@/components/ui/Toast'
 import { PostHogProvider }    from '@/components/providers/PostHogProvider'
+import { FREE_CLEAN_EXPORTS_PER_MONTH, PRICE, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
+import { IS_IT_FREE } from '@/lib/seo/offer-copy'
 import { AuthProvider }       from '@/components/providers/AuthProvider'
 import './globals.css'
 
@@ -162,15 +164,17 @@ const jsonLd = {
         '@type': 'AggregateOffer',
         priceCurrency: 'USD',
         lowPrice: '0',
-        highPrice: '4.99',
-        offerCount: 3,
+        highPrice: PRICE.pro.slice(1),
+        offerCount: 4,
         offers: [
           { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD',
-            description: 'Animate and export in the browser without an account. GIF and WebM exports carry a small Reframe watermark.' },
-          { '@type': 'Offer', name: '25 AI credits', price: '2.99', priceCurrency: 'USD',
-            description: 'One-off pack. Each credit buys an AI generation or removes the watermark from one export. Credits never expire.' },
-          { '@type': 'Offer', name: 'Pro', price: '4.99', priceCurrency: 'USD',
-            description: '300 AI generations a month and watermark-free exports.' },
+            description: `Animate in the browser without an account. A free account includes ${FREE_CLEAN_EXPORTS_PER_MONTH} clean exports a month in any format.` },
+          { '@type': 'Offer', name: '25 AI credits', price: PRICE.credits.slice(1), priceCurrency: 'USD',
+            description: 'One-off pack of 25 AI generations. Credits never expire.' },
+          { '@type': 'Offer', name: 'Project Pass', price: PRICE.projectPass.slice(1), priceCurrency: 'USD',
+            description: `One-off. Unlimited clean exports of one artwork for ${PROJECT_PASS_DAYS} days.` },
+          { '@type': 'Offer', name: 'Pro', price: PRICE.pro.slice(1), priceCurrency: 'USD',
+            description: 'Monthly. Unlimited clean exports and 300 AI generations a month.' },
         ],
       },
       screenshot: OG_IMAGE,
@@ -268,7 +272,7 @@ const jsonLd = {
           name: 'Is Reframe free to use?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Reframe is free to use in the browser: upload an SVG, animate it with a preset or the AI prompt, and export it without an account. GIF and WebM exports include a small Reframe watermark on the free tier. Spending one AI credit removes it from an export, and a Pro subscription removes it from every export.',
+            text: IS_IT_FREE,
           },
         },
         {

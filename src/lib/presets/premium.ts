@@ -40,7 +40,7 @@ export const premiumPresets: Preset[] = [
         e.style.transformOrigin = 'top center'
         const delay = p.delay + i * 0.1
         const kf = p.direction === 'out' ? 'rf-eu-out' : 'rf-eu-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.34,1.56,.64,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.34,1.56,.64,1)`, delay)
       })
     },
   },
@@ -77,7 +77,7 @@ export const premiumPresets: Preset[] = [
       // Apply to the SVG root so blur+contrast acts on all children together
       // (the gooey effect only works when applied to a parent containing all shapes)
       const kf = p.direction === 'out' ? 'rf-lm-out' : 'rf-lm-in'
-      B.anim(el as unknown as SVGElement, `${kf} ${d} ${p.delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, p.delay)
+      B.anim(el as unknown as SVGElement, `${kf} ${d} ${p.delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, p.delay)
     },
   },
 
@@ -109,7 +109,7 @@ export const premiumPresets: Preset[] = [
         e.style.transformOrigin = 'center'
         const delay = p.delay + i * 0.09
         const kf = p.direction === 'out' ? 'rf-hue-out' : 'rf-hue-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },

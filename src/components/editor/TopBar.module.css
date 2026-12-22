@@ -131,6 +131,28 @@
   .upgradeButton { display: none; }
 }
 
+/* The credit balance beside "Upgrade": information first, so it stays quiet. */
+.creditCount {
+  height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-geist-sans), sans-serif;
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0.028px;
+  font-variant-numeric: tabular-nums;
+  color: #8a8a8f;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.creditCount:hover { color: #c9c9ce; }
+
+@media (max-width: 1080px) {
+  .creditCount { display: none; }
+}
+
 /* Plan badge — the Pro state of the plan control, which opens billing. It
    mirrors .upgradeButton's metrics so swapping between the two never shifts
    the header layout. */

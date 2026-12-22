@@ -1,3 +1,6 @@
+import { trackCheckoutStarted } from '@/lib/analytics'
+import { rememberCheckout, type OpenCheckout } from '@/lib/billing/resume'
+
 /**
  * Client-side checkout entry point, shared by the billing panel and the
  * upgrade modal so the two can never drift on validation or idempotency.
@@ -19,7 +22,7 @@ export function trustedPolarUrl(raw: unknown): string {
  * Opens Polar checkout for a product. Throws a customer-readable Error on
  * failure; callers surface the message and stay on the page.
  */
-export async function startCheckout(productKey: string): Promise<never | void> {
+export async function startCheckout(productKey: string, source: OpenCheckout['source']): Promise<never | void> {
   const response = await fetch('/api/billing/checkout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -29,5 +32,8 @@ export async function startCheckout(productKey: string): Promise<never | void> {
   const body = await response.json().catch(() => ({}))
   // 409 carries a customer-readable reason (e.g. already subscribed).
   if (!response.ok) throw new Error(body.error ?? 'We couldn’t start checkout. Please try again.')
-  window.location.assign(trustedPolarUrl(body.checkoutUrl))
+  const destination = trustedPolarUrl(body.checkoutUrl)
+  rememberCheckout({ productKey, source })
+  trackCheckoutStarted({ productKey, source })
+  window.location.assign(destination)
 }

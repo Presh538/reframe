@@ -6,6 +6,7 @@ import { SliderDotGrid } from '@/components/ui/SliderDotGrid'
 import { useEditorStore, selectCanExport, selectSvgReady, liveSvgRef } from '@/lib/store/editor'
 import { runExport } from '@/lib/export/runExport'
 import {
+  trackExportLimitShown,
   trackExportModalOpened,
   trackExportStarted,
   trackShareLinkCreated,
@@ -14,13 +15,15 @@ import { SPRING } from '@/lib/motion'
 import { CanvasThemeToggle, type CanvasTheme } from './CanvasThemeToggle'
 import { UpgradeModal } from './UpgradeModal'
 import { BillingModal } from './BillingModal'
+import { ExportTerms, SignInToExport, useExportOutlook, useLowestPrice } from './ExportTerms'
 import { beginMeteredExport, exportFeedback, finishMeteredExport } from '@/lib/billing/export-credit-client'
-import { useEntitlements } from '@/lib/billing/useEntitlements'
-import { useUpgradeRequests } from '@/lib/billing/upgrade-prompt'
+import { canWatermark } from '@/lib/billing/export-rules'
+import { refreshEntitlements, useEntitlements } from '@/lib/billing/useEntitlements'
+import { requestUpgrade, useUpgradeRequests, type UpgradeRequestSource } from '@/lib/billing/upgrade-prompt'
 import { useToast } from '@/components/ui/Toast'
 import { CodeSheet } from '@/components/ui/CodeSheet'
 import { AuthControl } from '@/components/editor/AuthControl'
-import { computeSequenceDuration } from '@/lib/svg/animate'
+import { animatedElements, computeCycleDuration } from '@/lib/svg/animate'
 import { LOTTIE_LOSSY_PRESETS } from '@/lib/export/lottie'
 import type { ExportFormat } from '@/types'
 import topbarStyles from './TopBar.module.css'
@@ -56,13 +59,21 @@ export function TopBar({
   canvasTheme, onCanvasThemeChange,
 }: TopBarProps) {
   const [exportModalOpen, setExportModalOpen] = useState(false)
-  const [upgradeOpen,     setUpgradeOpen]     = useState(false)
+  const [upgradeSource,   setUpgradeSource]   = useState<UpgradeRequestSource | null>(null)
   const [billingOpen,     setBillingOpen]     = useState(false)
   const [format3d,        setFormat3d]        = useState<Format3D>('gif')
   const [embedCode,       setEmbedCode]       = useState<string | null>(null)
 
   // Other surfaces (the AI bar on a 402) ask for the upgrade modal here.
-  useUpgradeRequests(useCallback(() => setUpgradeOpen(true), []))
+  useUpgradeRequests(setUpgradeSource)
+
+  // After signing in or paying: put the visitor back at the step they left.
+  // Read from the store because the artwork may have been restored just now.
+  const reopenExport = useCallback(() => {
+    if (!selectCanExport(useEditorStore.getState())) return
+    setExportModalOpen(true)
+    trackExportModalOpened()
+  }, [])
 
   const format         = useEditorStore(s => s.format)
   const exportState    = useEditorStore(s => s.export)
@@ -101,14 +112,26 @@ export function TopBar({
     return url
   }
 
-  const handleExport = async (quality?: number, fps?: number) => {
+  /** Resolves to whether the dialog can close. */
+  const handleExport = async (quality?: number, fps?: number): Promise<boolean> => {
     if (appMode === 'animate') {
-      if (!canExport) return
+      if (!canExport) return false
       trackExportStarted({ format, quality, fps })
       setExportState({ isRunning: true, progress: 0, error: null })
-      // The server decides the watermark and reserves the credit; the result
-      // is settled or handed back once the file is produced.
-      const permit = await beginMeteredExport(format)
+      // The server decides the watermark and counts the export; the result is
+      // settled or handed back once the file is produced.
+      const permit = await beginMeteredExport(format, useEditorStore.getState().artworkId)
+      if (!permit.allowed) {
+        // The dialog's own view was out of date (another tab used the last
+        // one), or the server could not answer. Stay open and correct it.
+        setExportState({ isRunning: false, progress: 0 })
+        refreshEntitlements()
+        if (permit.reason === 'limit') requestUpgrade('export')
+        else toast(permit.reason === 'sign_in'
+          ? 'Sign in to export this format'
+          : 'We couldn’t check your exports. Please try again.', 'error')
+        return false
+      }
       let succeeded = true
       await runExport({
         format, activePresetId, customAnimationPlan, params, quality, fps,
@@ -127,11 +150,12 @@ export function TopBar({
       }
       setExportState({ isRunning: false, progress: 0 })
     } else {
-      if (!canExport3D) return
+      if (!canExport3D) return false
       if      (format3d === 'embed') onCopyEmbed3D?.()
       else if (format3d === 'webm')  onExportWebM3D?.()
       else                           onExport3D?.()
     }
+    return true
   }
 
   const displayFileName  = appMode === 'animate' ? svgFileName  : asset3dFileName
@@ -177,7 +201,7 @@ export function TopBar({
           {canvasTheme && onCanvasThemeChange && (
             <CanvasThemeToggle theme={canvasTheme} onChange={onCanvasThemeChange} />
           )}
-          <PlanControl onUpgrade={() => setUpgradeOpen(true)} onBilling={() => setBillingOpen(true)} />
+          <PlanControl onUpgrade={() => setUpgradeSource('header')} onBilling={() => setBillingOpen(true)} />
           <motion.button
             type="button"
             onClick={displayCanExport && !isRunning ? () => { setExportModalOpen(true); trackExportModalOpened() } : undefined}
@@ -197,12 +221,12 @@ export function TopBar({
               {isRunning ? `${exportState.progress}%` : 'Export'}
             </span>
           </motion.button>
-          <AuthControl />
+          <AuthControl onOpenExport={reopenExport} />
         </div>
       </motion.header>
 
       <AnimatePresence>
-        {upgradeOpen && <UpgradeModal key="upgrade-modal" onClose={() => setUpgradeOpen(false)} />}
+        {upgradeSource && <UpgradeModal key="upgrade-modal" source={upgradeSource} onClose={() => setUpgradeSource(null)} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -232,7 +256,7 @@ export function TopBar({
             asset3dKind={asset3dKind}
             isRunning={isRunning}
             progress={exportState.progress}
-            onExport={async (quality, fps) => { await handleExport(quality, fps); setExportModalOpen(false) }}
+            onExport={async (quality, fps) => { if (await handleExport(quality, fps)) setExportModalOpen(false) }}
             onShare={handleShare}
             onClose={() => setExportModalOpen(false)}
           />
@@ -263,13 +287,13 @@ function ReframeLogo() {
  * background-clip: text still render readable text rather than nothing.
  */
 /**
- * The plan control, in one of three states:
+ * The plan control:
  *
- *   Pro            -> a badge, not a button. Shows the plan and the remaining
- *                     allowance; there is nothing useful to buy, and offering
- *                     checkout would dead-end on "already subscribed".
- *   Has credits    -> the balance, and clicking tops it up.
- *   Nothing        -> "Upgrade".
+ *   Pro            -> a badge that opens billing. There is nothing useful to
+ *                     buy, and checkout would dead-end on "already subscribed".
+ *   Everyone else  -> "Upgrade", with the credit balance beside it when there
+ *                     is one. The balance used to replace "Upgrade", which hid
+ *                     the plans from every signed-in free account.
  *
  * Renders nothing until the plan resolves, so a paying customer is never shown
  * "Upgrade" for a frame while the request is in flight.
@@ -287,8 +311,6 @@ function PlanControl({ onUpgrade, onBilling }: { onUpgrade: () => void; onBillin
   const creditLabel = `${count} AI ${count === 1 ? 'credit' : 'credits'}`
   const hasCredits = count > 0
 
-  // Anyone with something to manage goes to billing; only an account with
-  // neither a plan nor a balance is offered checkout.
   if (isPro) {
     return (
       <motion.button
@@ -308,22 +330,32 @@ function PlanControl({ onUpgrade, onBilling }: { onUpgrade: () => void; onBillin
   }
 
   return (
+    <>
+    {hasCredits && (
+      <button
+        type="button"
+        onClick={onBilling}
+        aria-label={`${creditLabel} remaining. View billing`}
+        className={topbarStyles.creditCount}
+      >
+        {creditLabel}
+      </button>
+    )}
     <motion.button
       type="button"
-      onClick={hasCredits ? onBilling : onUpgrade}
+      onClick={onUpgrade}
       // The label is spelled out because the gradient paints the text with a
       // transparent fill, which some assistive tech skips when naming.
-      aria-label={hasCredits ? `${creditLabel} remaining. View billing` : 'Upgrade to Pro'}
+      aria-label="Upgrade"
       whileTap={{ scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 500, damping: 30 }}
       className={topbarStyles.upgradeButton}
       onMouseEnter={e => (e.currentTarget.style.background = '#161618')}
       onMouseLeave={e => (e.currentTarget.style.background = '#0E0E0F')}
     >
-      <span className={topbarStyles.upgradeLabel}>
-        {hasCredits ? creditLabel : 'Upgrade'}
-      </span>
+      <span className={topbarStyles.upgradeLabel}>Upgrade</span>
     </motion.button>
+    </>
   )
 }
 
@@ -366,6 +398,19 @@ function ExportModal({
   const lottieLossy = appMode === 'animate' && format === 'lottie'
     && activePresetId !== null && LOTTIE_LOSSY_PRESETS.has(activePresetId)
 
+  // What this export will be, said before it happens. 3D exports aren't metered.
+  const outlook = useExportOutlook()
+  const lowestPrice = useLowestPrice()
+  const showTerms = appMode === 'animate' && outlook?.kind !== 'unlimited'
+  const limitKind = appMode === 'animate' && (outlook?.kind === 'sign_in' || outlook?.kind === 'limit') ? outlook.kind : null
+  const blocked = limitKind !== null && !canWatermark(format)
+  /** Room for the terms line; everything below it moves down by this much. */
+  const shift = showTerms ? 52 : 0
+
+  useEffect(() => {
+    if (limitKind) trackExportLimitShown({ kind: limitKind, format })
+  }, [limitKind, format])
+
   // ── Share button state ─────────────────────────────────────────
   type ShareState = 'idle' | 'loading' | 'copied'
   const [shareState, setShareState] = useState<ShareState>('idle')
@@ -397,7 +442,50 @@ function ExportModal({
 
   const exportLabel = isRunning
     ? (progress < 32 ? 'Capturing frames…' : progress < 90 ? 'Rendering…' : 'Encoding…')
+    : blocked ? (limitKind === 'sign_in' ? 'Sign in free to export' : `See options, from ${lowestPrice}`)
+    : limitKind ? 'Export with watermark'
     : 'Export to file'
+
+  const exportButton = (
+    <motion.button
+      type="button"
+      onClick={isRunning || (blocked && limitKind === 'sign_in') ? undefined
+        : blocked ? () => requestUpgrade('export')
+        : () => onExport(quality, fps)}
+      disabled={isRunning}
+      whileHover={!isRunning ? { backgroundColor: '#E07028' } : undefined}
+      whileTap={!isRunning ? { scale: 0.97 } : undefined}
+      transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+      style={{
+        position: 'absolute',
+        right: 15.5,
+        top: 496.5 + shift,
+        height: 42,
+        padding: '12px 24px',
+        borderRadius: 40,
+        border: 'none',
+        background: '#D06523',
+        boxShadow: 'inset 0px 2px 4px rgba(57,57,57,0.45)',
+        backdropFilter: 'blur(17px)',
+        WebkitBackdropFilter: 'blur(17px)',
+        ...f,
+        fontSize: 14,
+        fontWeight: 400,
+        color: '#FFFFFF',
+        cursor: isRunning ? 'not-allowed' : 'pointer',
+        letterSpacing: 0.028,
+        opacity: isRunning ? 0.75 : 1,
+        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+      }}
+    >
+      {isRunning && (
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
+          <path d="M7 1.5A5.5 5.5 0 1 1 1.5 7" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
+        </svg>
+      )}
+      {isRunning ? `${exportLabel} ${progress}%` : exportLabel}
+    </motion.button>
+  )
 
   return (
     <>
@@ -427,8 +515,9 @@ function ExportModal({
           style={{
             position: 'relative',
             width: 489,
-            height: 555,
-            overflow: 'hidden',
+            height: 555 + shift,
+            maxHeight: 'calc(100dvh - 24px)',
+            overflow: 'hidden auto',
           }}
         >
           <h2
@@ -498,11 +587,17 @@ function ExportModal({
           </div>
           </>)}
 
+          {showTerms && (
+            <div style={{ position: 'absolute', left: 15.5, top: 480, width: 457 }}>
+              <ExportTerms outlook={outlook} format={format} />
+            </div>
+          )}
+
           {isRunning && (
             <div style={{
               position: 'absolute',
               left: 15.5,
-              top: 480,
+              top: 480 + shift,
               width: 457,
               height: 3,
               borderRadius: 99,
@@ -527,7 +622,7 @@ function ExportModal({
             style={{
               position: 'absolute',
               left: 15.5,
-              top: 496.5,
+              top: 496.5 + shift,
               height: 42,
               padding: '12px 10px',
               borderRadius: 40,
@@ -559,41 +654,7 @@ function ExportModal({
             {shareLabel}
           </motion.button>
 
-          <motion.button
-            onClick={isRunning ? undefined : () => onExport(quality, fps)}
-            disabled={isRunning}
-            whileHover={!isRunning ? { backgroundColor: '#E07028' } : undefined}
-            whileTap={!isRunning ? { scale: 0.97 } : undefined}
-            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-            style={{
-              position: 'absolute',
-              right: 15.5,
-              top: 496.5,
-              height: 42,
-              padding: '12px 24px',
-              borderRadius: 40,
-              border: 'none',
-              background: '#D06523',
-              boxShadow: 'inset 0px 2px 4px rgba(57,57,57,0.45)',
-              backdropFilter: 'blur(17px)',
-              WebkitBackdropFilter: 'blur(17px)',
-              ...f,
-              fontSize: 14,
-              fontWeight: 400,
-              color: '#FFFFFF',
-              cursor: isRunning ? 'not-allowed' : 'pointer',
-              letterSpacing: 0.028,
-              opacity: isRunning ? 0.75 : 1,
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-            }}
-          >
-            {isRunning && (
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
-                <path d="M7 1.5A5.5 5.5 0 1 1 1.5 7" stroke="white" strokeWidth="1.5" strokeLinecap="round"/>
-              </svg>
-            )}
-            {isRunning ? `${exportLabel} ${progress}%` : exportLabel}
-          </motion.button>
+          {blocked && limitKind === 'sign_in' ? <SignInToExport>{exportButton}</SignInToExport> : exportButton}
         </div>
       </motion.div>
     </>
@@ -618,12 +679,11 @@ function ExportLivePreview() {
 
     const scheduleLoop = (svgEl: SVGSVGElement) => {
       clearLoop()
-      const animEls = Array.from(svgEl.querySelectorAll<SVGElement>('[data-rf-anim]'))
+      const animEls = animatedElements(svgEl)
       if (!animEls.length) return
       if (animEls.some(el => el.style.animation.includes('infinite'))) return
 
-      const sequenceMs = computeSequenceDuration(svgEl)
-      const waitMs = params.direction === 'in-out' ? sequenceMs * 2 : sequenceMs
+      const waitMs = computeCycleDuration(svgEl)
 
       loopTimer = setTimeout(() => {
         const savedAnimations = animEls.map(el => el.style.animation)

@@ -12,23 +12,23 @@
 export type SitePage = { path: string; label: string; updated: string }
 
 export const LANDING_PAGES: SitePage[] = [
-  { path: '/animate-svg-with-ai',   label: 'Animate SVG with AI',   updated: '2026-11-24' },
-  { path: '/svg-to-gif',            label: 'SVG to GIF',            updated: '2026-11-24' },
-  { path: '/svg-to-lottie',         label: 'SVG to Lottie',         updated: '2026-11-24' },
-  { path: '/free-svg-animator',     label: 'Free SVG animator',     updated: '2026-11-24' },
-  { path: '/animated-svg-logo',     label: 'Animated SVG logo',     updated: '2026-11-24' },
-  { path: '/svg-loading-animation', label: 'SVG loading animation', updated: '2026-11-08' },
-  { path: '/animate-svg-icon',      label: 'Animate SVG icon',      updated: '2026-11-08' },
-  { path: '/lottie-react',          label: 'Lottie in React',       updated: '2026-11-23' },
-  { path: '/reframe-vs-svgator',        label: 'Reframe vs SVGator',        updated: '2026-11-23' },
-  { path: '/reframe-vs-lottie-creator', label: 'Reframe vs Lottie Creator', updated: '2026-11-23' },
-  { path: '/reframe-vs-jitter',         label: 'Reframe vs Jitter',         updated: '2026-11-23' },
+  { path: '/animate-svg-with-ai',   label: 'Animate SVG with AI',   updated: '2026-12-22' },
+  { path: '/svg-to-gif',            label: 'SVG to GIF',            updated: '2026-12-22' },
+  { path: '/svg-to-lottie',         label: 'SVG to Lottie',         updated: '2026-12-22' },
+  { path: '/free-svg-animator',     label: 'Free SVG animator',     updated: '2026-12-22' },
+  { path: '/animated-svg-logo',     label: 'Animated SVG logo',     updated: '2026-12-22' },
+  { path: '/svg-loading-animation', label: 'SVG loading animation', updated: '2026-12-22' },
+  { path: '/animate-svg-icon',      label: 'Animate SVG icon',      updated: '2026-12-22' },
+  { path: '/lottie-react',          label: 'Lottie in React',       updated: '2026-12-22' },
+  { path: '/reframe-vs-svgator',        label: 'Reframe vs SVGator',        updated: '2026-12-22' },
+  { path: '/reframe-vs-lottie-creator', label: 'Reframe vs Lottie Creator', updated: '2026-12-22' },
+  { path: '/reframe-vs-jitter',         label: 'Reframe vs Jitter',         updated: '2026-12-22' },
 ]
 
 export const LEGAL_PAGES: SitePage[] = [
-  { path: '/privacy', label: 'Privacy Policy',   updated: '2026-11-22' },
-  { path: '/terms',   label: 'Terms of Service', updated: '2026-09-20' },
+  { path: '/privacy', label: 'Privacy Policy',   updated: '2026-12-22' },
+  { path: '/terms',   label: 'Terms of Service', updated: '2026-12-22' },
 ]
 
 /** When the homepage's indexable content (metadata, intro) last changed. */
-export const HOME_UPDATED = '2026-11-24'
+export const HOME_UPDATED = '2026-12-22'

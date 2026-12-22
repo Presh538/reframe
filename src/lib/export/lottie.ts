@@ -1,25 +1,20 @@
 /**
  * Lottie JSON Exporter
  *
- * Two-pass pipeline:
+ * Pass 1, geometry: walk the drawing in paint order and turn every visible
+ * shape into Lottie bezier paths, with static transforms baked into the points.
+ * Neighbouring shapes that move together share a layer. Shapes that never move
+ * get layers too, otherwise they would be missing from the file.
  *
- * Pass 1 — Geometry:
- *   For each animated SVG element, collect all descendant shapes (path, rect,
- *   circle, ellipse, polyline, polygon, line), convert them to Lottie bezier
- *   path items, and capture their fill / stroke colours.
+ * Pass 2, motion: step the live CSS animation at 30 fps and read each animated
+ * element's opacity and transform, combined with those of its parents and
+ * measured around its own transform-origin.
  *
- * Pass 2 — Motion:
- *   Sample the live CSS animation at 30 fps using stepToTime (same negative-
- *   delay trick used by the GIF exporter). Read computed opacity and transform
- *   matrix at each frame, encode as Lottie opacity / position / scale / rotation
- *   keyframe arrays.
- *
- * The two passes are combined into Lottie shape layers (ty:4) — one per
- * animated SVG element — producing a standard Lottie 5.7.4 JSON that plays
- * in LottieFiles, Lottie Lab, and web Lottie players.
+ * Lottie draws the first layer, and the first item in a group, on top. SVG does
+ * the opposite, so both lists are written in reverse.
  */
 
-import { stepToTime, restorePlayback, computeSequenceDuration } from '@/lib/svg/animate'
+import { stepToTime, restorePlayback, computeSequenceDuration, computeCycleDuration } from '@/lib/svg/animate'
 import type { Preset, AnimParams } from '@/types'
 import { triggerDownload } from './css'
 
@@ -151,17 +146,50 @@ function arcToCubics(
   return out
 }
 
+const PATH_ARGS: Record<string, number> = { M:2, L:2, H:1, V:1, C:6, S:4, Q:4, T:2, A:7, Z:0 }
+
+/**
+ * Splits path data into tokens with every command written out. Minified paths
+ * leave repeated commands implicit and run arc flags into the next number
+ * ("a4 4 0 018 0"), so numbers cannot be read without knowing the command.
+ */
+export function tokenizePath(d: string): string[] {
+  const out: string[] = []
+  for (const [, command, args] of d.matchAll(/([MmLlHhVvCcSsQqTtAaZz])([^MmLlHhVvCcSsQqTtAaZz]*)/g)) {
+    const size = PATH_ARGS[command.toUpperCase()]
+    if (size === 0) { out.push(command); continue }
+    let rest = args
+    let current = command
+    for (;;) {
+      const values: string[] = []
+      while (values.length < size) {
+        const isFlag = size === 7 && (values.length === 3 || values.length === 4)
+        const match = rest.match(isFlag ? /^[\s,]*([01])/ : /^[\s,]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/)
+        if (!match) break
+        values.push(match[1])
+        rest = rest.slice(match[0].length)
+      }
+      if (values.length < size) break
+      out.push(current, ...values)
+      // Extra pairs after a move are lines.
+      if (current === 'M') current = 'L'
+      else if (current === 'm') current = 'l'
+    }
+  }
+  return out
+}
+
 /**
  * Parses an SVG path `d` attribute into Lottie bezier sub-paths.
  * Handles M L H V C S Q T A Z (upper and lower case).
  */
-function svgDToLottieBeziers(d: string): LottieBezier[] {
+export function svgDToLottieBeziers(d: string): LottieBezier[] {
   const subpaths: LottieBezier[] = []
   let cur: LottieBezier = { v: [], i: [], o: [], c: false }
   let x = 0, y = 0, startX = 0, startY = 0
   let lastCpX = 0, lastCpY = 0, lastCmd = ''
 
-  const tokens = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? []
+  const tokens = tokenizePath(d)
   let idx = 0
   const n = () => parseFloat(tokens[idx++] ?? '0')
 
@@ -183,16 +211,16 @@ function svgDToLottieBeziers(d: string): LottieBezier[] {
 
     const C = cmd.toUpperCase()
 
+    // After Z, drawing can carry on from the start point without a new move.
+    if (cur.c && C !== 'M' && C !== 'Z') {
+      subpaths.push(cur)
+      cur = { v: [[x, y]], i: [[0, 0]], o: [[0, 0]], c: false }
+    }
+
     if (C === 'M') {
       if (cur.v.length > 0) { subpaths.push(cur); cur = { v: [], i: [], o: [], c: false } }
       x = ax(n()); y = ay(n()); startX = x; startY = y
       cur.v.push([x, y]); cur.i.push([0,0]); cur.o.push([0,0])
-      // Subsequent coords after M behave as L
-      while (idx < tokens.length && !/[A-Za-z]/.test(tokens[idx] ?? '')) {
-        const nx = ax(n()), ny = ay(n())
-        cur.v.push([nx, ny]); cur.i.push([0,0]); cur.o.push([0,0])
-        x = nx; y = ny
-      }
     } else if (C === 'L') {
       const nx = ax(n()), ny = ay(n())
       cur.v.push([nx, ny]); cur.i.push([0,0])
@@ -343,68 +371,233 @@ function identityGroupTransform(): unknown {
   }
 }
 
-/**
- * Walks all descendant shape elements of `el`, converts each to a canonical
- * Lottie shape GROUP (`ty:'gr'`) containing its path + fill + stroke items and
- * a terminating group transform — the structure bodymovin/After Effects emit.
- */
-function buildShapeItems(el: SVGElement): unknown[] {
-  const SHAPE_TAGS = new Set(['path','rect','circle','ellipse','line','polyline','polygon'])
-  const groups: unknown[] = []
+// ── Matrices ──────────────────────────────────────────────────
 
-  const shapes = SHAPE_TAGS.has(el.tagName.toLowerCase())
-    ? [el]
-    : [...el.querySelectorAll<SVGElement>(
-        'path,rect,circle,ellipse,line,polyline,polygon'
-      )]
+/** [a b c d e f], as in CSS matrix(). */
+export type Matrix = [number, number, number, number, number, number]
 
-  for (const shape of shapes) {
-    const d = shapeToD(shape)
-    if (!d || d.trim().length < 4) continue
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 
-    const it: unknown[] = []
+const multiply = (m: Matrix, n: Matrix): Matrix => [
+  m[0]*n[0] + m[2]*n[1],        m[1]*n[0] + m[3]*n[1],
+  m[0]*n[2] + m[2]*n[3],        m[1]*n[2] + m[3]*n[3],
+  m[0]*n[4] + m[2]*n[5] + m[4], m[1]*n[4] + m[3]*n[5] + m[5],
+]
 
-    const beziers = svgDToLottieBeziers(d)
-    for (const bz of beziers) {
-      if (bz.v.length < 2) continue
-      it.push({ ty: 'sh', ks: { a: 0, k: bz }, nm: 'Path', hd: false })
-    }
-    if (!it.length) continue
+const apply = (m: Matrix, [x, y]: Pt): Pt => [m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]]
 
-    const cs   = window.getComputedStyle(shape)
-    const fill = cs.fill || shape.getAttribute('fill') || 'black'
-
-    if (fill !== 'none' && fill !== '') {
-      const [r, g, b] = parseCssColor(fill)
-      const fo = parseFloat(cs.fillOpacity ?? shape.getAttribute('fill-opacity') ?? '1')
-      it.push({ ty: 'fl', c: { a:0, k:[r,g,b,1] }, o: { a:0, k: fo*100 }, r:1, nm:'Fill', hd:false })
-    }
-
-    const stroke = cs.stroke || shape.getAttribute('stroke') || 'none'
-    if (stroke && stroke !== 'none') {
-      const [r, g, b] = parseCssColor(stroke)
-      const sw = parseFloat(cs.strokeWidth || shape.getAttribute('stroke-width') || '1')
-      const so = parseFloat(cs.strokeOpacity ?? shape.getAttribute('stroke-opacity') ?? '1')
-      it.push({ ty:'st', c:{ a:0, k:[r,g,b,1] }, o:{ a:0, k:so*100 }, w:{ a:0, k:sw }, lc:2, lj:2, nm:'Stroke', hd:false })
-    }
-
-    it.push(identityGroupTransform())
-    groups.push({ ty: 'gr', nm: 'Shape', np: it.length, cix: 2, bm: 0, hd: false, it })
-  }
-
-  return groups
+function invert(m: Matrix): Matrix | null {
+  const det = m[0]*m[3] - m[1]*m[2]
+  if (Math.abs(det) < 1e-12) return null
+  const [a, b, c, d] = [m[3]/det, -m[1]/det, -m[2]/det, m[0]/det]
+  return [a, b, c, d, -(a*m[4] + c*m[5]), -(b*m[4] + d*m[5])]
 }
 
-// ── CSS matrix decomposition ──────────────────────────────────
+/** Reads a computed transform. 3D ones are flattened, as SVG itself does. */
+function parseCssMatrix(transform: string): Matrix {
+  const values = transform.match(/^matrix(?:3d)?\(([^)]+)\)/)?.[1].split(',').map(Number)
+  if (!values || values.some(v => !Number.isFinite(v))) return IDENTITY
+  if (values.length === 6) return values as Matrix
+  if (values.length === 16) return [values[0], values[1], values[4], values[5], values[12], values[13]]
+  return IDENTITY
+}
 
-function decomposeCssMatrix(transform: string): { tx:number; ty:number; sx:number; sy:number; r:number } {
-  const id = { tx:0, ty:0, sx:1, sy:1, r:0 }
-  if (!transform || transform === 'none') return id
-  const m = transform.match(/^matrix\(([^)]+)\)/)
-  if (!m) return id
-  const [a, b, , d, e, f] = m[1].split(',').map(Number)
-  const sx = Math.sqrt(a*a + b*b)
-  return { tx: e??0, ty: f??0, sx, sy: Math.sqrt((d??0)*(d??0) + (b??0)*(b??0)), r: sx<1e-6 ? 0 : Math.atan2(b, a)*(180/Math.PI) }
+/**
+ * Splits a matrix into scale and rotation. A half turn and a double mirror are
+ * the same matrix, so the reading closest to the previous frame is used. This
+ * keeps full spins and flips continuous instead of jumping at 180 degrees.
+ */
+export function decompose(m: Matrix, previousRotation = 0): { sx: number; sy: number; r: number } {
+  const [a, b, c, d] = m
+  let sx = Math.hypot(a, b)
+  let sy: number
+  let r: number
+  if (sx > 1e-6) {
+    r = Math.atan2(b, a) * (180 / Math.PI)
+    sy = (a*d - b*c) / sx
+  } else {
+    sy = Math.hypot(c, d)
+    r = sy > 1e-6 ? Math.atan2(-c, d) * (180 / Math.PI) : previousRotation
+  }
+  const nearest = (angle: number) => angle + 360 * Math.round((previousRotation - angle) / 360)
+  const direct = nearest(r)
+  const mirrored = nearest(r + 180)
+  if (Math.abs(mirrored - previousRotation) < Math.abs(direct - previousRotation) - 1e-6) {
+    sx = -sx; sy = -sy
+    return { sx, sy, r: mirrored }
+  }
+  return { sx, sy, r: direct }
+}
+
+/** An element's own static transform. */
+function staticMatrix(el: SVGElement): Matrix {
+  const list = (el as SVGGraphicsElement).transform?.baseVal
+  if (list?.numberOfItems) {
+    let m = IDENTITY
+    for (let i = 0; i < list.numberOfItems; i++) {
+      const t = list.getItem(i).matrix
+      m = multiply(m, [t.a, t.b, t.c, t.d, t.e, t.f])
+    }
+    return m
+  }
+  return withOrigin(el, parseCssMatrix(window.getComputedStyle(el).transform))
+}
+
+/** transform-origin in the element's own coordinates. */
+function originOf(el: SVGElement): Pt {
+  const cs = window.getComputedStyle(el)
+  const [ox = 0, oy = 0] = cs.transformOrigin.split(' ').map(v => parseFloat(v) || 0)
+  if (el instanceof SVGSVGElement && !el.ownerSVGElement) {
+    // The root is laid out in screen pixels, not in drawing units.
+    const vb = el.viewBox.baseVal
+    return [vb.x + vb.width * (ox / (el.clientWidth || 1)), vb.y + vb.height * (oy / (el.clientHeight || 1))]
+  }
+  if (cs.getPropertyValue('transform-box') !== 'fill-box') return [ox, oy]
+  try {
+    const box = (el as SVGGraphicsElement).getBBox()
+    return [box.x + ox, box.y + oy]
+  } catch {
+    return [ox, oy]
+  }
+}
+
+function withOrigin(el: SVGElement, m: Matrix): Matrix {
+  if (m === IDENTITY) return m
+  const [ox, oy] = originOf(el)
+  return multiply(multiply([1, 0, 0, 1, ox, oy], m), [1, 0, 0, 1, -ox, -oy])
+}
+
+// ── Shapes in paint order ─────────────────────────────────────
+
+const SHAPE_TAGS = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon'])
+/** Containers whose contents are definitions, not artwork. */
+const NOT_PAINTED = new Set(['defs', 'clippath', 'mask', 'symbol', 'pattern', 'marker', 'style', 'title', 'desc', 'metadata'])
+
+/** Shapes that are next to each other in paint order and move as one. */
+export interface ShapeRun {
+  /** The animated element that moves them, or null when nothing does. */
+  owner: SVGElement | null
+  shapes: unknown[]
+}
+
+/** Appends to the last run when the owner is unchanged. */
+export function appendShape(runs: ShapeRun[], owner: SVGElement | null, shape: unknown): void {
+  const last = runs[runs.length - 1]
+  if (last && last.owner === owner) last.shapes.push(shape)
+  else runs.push({ owner, shapes: [shape] })
+}
+
+/** Lottie paints the first layer and first item last, so both are reversed. */
+export function toLottieOrder(runs: ShapeRun[]): ShapeRun[] {
+  return [...runs].reverse().map(run => ({ ...run, shapes: [...run.shapes].reverse() }))
+}
+
+/** `view` moves the viewBox corner to 0,0, where a Lottie canvas starts. */
+function collectRuns(svgEl: SVGSVGElement, view: Matrix): ShapeRun[] {
+  const runs: ShapeRun[] = []
+
+  const walk = (el: SVGElement, owner: SVGElement | null, matrix: Matrix, opacity: number) => {
+    const tag = el.tagName.toLowerCase()
+    if (NOT_PAINTED.has(tag)) return
+    const cs = window.getComputedStyle(el)
+    if (cs.display === 'none') return
+
+    // Motion replaces a transform attribute, so an animated element has none of
+    // its own at rest. Its opacity is sampled with the motion.
+    const animated = el.hasAttribute('data-rf-anim')
+    const nextOwner = animated ? el : owner
+    const nextMatrix = animated || el === svgEl ? matrix : multiply(matrix, staticMatrix(el))
+    const nextOpacity = animated ? 1 : opacity * (parseFloat(cs.opacity) || 0)
+
+    if (SHAPE_TAGS.has(tag)) {
+      if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || nextOpacity === 0) return
+      const shape = buildShape(el, nextMatrix, nextOpacity)
+      if (shape) appendShape(runs, nextOwner, shape)
+      return
+    }
+    for (const child of Array.from(el.children)) walk(child as SVGElement, nextOwner, nextMatrix, nextOpacity)
+  }
+
+  walk(svgEl, null, view, 1)
+  return runs
+}
+
+/** Lottie needs one flat colour here, so a gradient becomes its average. */
+function gradientColor(svgEl: Element | null, paint: string): RGBA | null {
+  let el = svgEl?.querySelector(`[id="${paint.match(/#([^"')]+)/)?.[1] ?? ''}"]`)
+  for (let hops = 0; el && !el.querySelector('stop') && hops < 5; hops++) {
+    const href = el.getAttribute('href') ?? el.getAttribute('xlink:href')
+    el = href?.startsWith('#') ? svgEl?.querySelector(`[id="${href.slice(1)}"]`) : null
+  }
+  const stops = [...(el?.querySelectorAll('stop') ?? [])].map(stop => {
+    const cs = window.getComputedStyle(stop)
+    const [r, g, b, a] = parseCssColor(cs.stopColor)
+    return [r, g, b, a * (parseFloat(cs.stopOpacity) || 0)]
+  })
+  if (!stops.length) return null
+  return [0, 1, 2, 3].map(i => stops.reduce((sum, stop) => sum + stop[i], 0) / stops.length) as RGBA
+}
+
+function paintColor(shape: SVGElement, paint: string): RGBA | null {
+  if (!paint || paint === 'none') return null
+  const color = paint.startsWith('url(') ? gradientColor(shape.ownerSVGElement, paint) : parseCssColor(paint)
+  return color && color[3] > 0 ? color : null
+}
+
+/**
+ * One SVG shape as a canonical Lottie shape GROUP (`ty:'gr'`): paths, then
+ * stroke and fill, then a terminating group transform.
+ */
+function buildShape(shape: SVGElement, matrix: Matrix, opacity: number): unknown | null {
+  const d = shapeToD(shape)
+  if (!d || d.trim().length < 4) return null
+
+  const it: unknown[] = []
+  for (const bz of svgDToLottieBeziers(d)) {
+    if (bz.v.length < 2) continue
+    // Tangents are relative to their point, so they take the matrix without its shift.
+    const linear: Matrix = [matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]
+    const k: LottieBezier = {
+      v: bz.v.map(p => apply(matrix, p)),
+      i: bz.i.map(p => apply(linear, p)),
+      o: bz.o.map(p => apply(linear, p)),
+      c: bz.c,
+    }
+    it.push({ ty: 'sh', ks: { a: 0, k }, nm: 'Path', hd: false })
+  }
+  if (!it.length) return null
+
+  const cs = window.getComputedStyle(shape)
+  const number = (value: string, fallback: number) => {
+    const n = parseFloat(value)
+    return Number.isFinite(n) ? n : fallback
+  }
+
+  // Stroke before fill: SVG paints the stroke over the fill.
+  const stroke = paintColor(shape, cs.stroke)
+  const strokeWidth = number(cs.strokeWidth, 1) * Math.sqrt(Math.abs(matrix[0]*matrix[3] - matrix[1]*matrix[2]))
+  if (stroke && strokeWidth > 0) {
+    const [r, g, b, a] = stroke
+    it.push({
+      ty: 'st', c: { a:0, k:[r,g,b,1] }, o: { a:0, k: number(cs.strokeOpacity, 1) * a * opacity * 100 }, w: { a:0, k: strokeWidth },
+      lc: cs.strokeLinecap === 'round' ? 2 : cs.strokeLinecap === 'square' ? 3 : 1,
+      lj: cs.strokeLinejoin === 'round' ? 2 : cs.strokeLinejoin === 'bevel' ? 3 : 1,
+      ml: number(cs.strokeMiterlimit, 4),
+      nm: 'Stroke', hd: false,
+    })
+  }
+
+  const fill = paintColor(shape, cs.fill)
+  if (fill) {
+    const [r, g, b, a] = fill
+    it.push({
+      ty: 'fl', c: { a:0, k:[r,g,b,1] }, o: { a:0, k: number(cs.fillOpacity, 1) * a * opacity * 100 },
+      r: cs.fillRule === 'evenodd' ? 2 : 1, nm: 'Fill', hd: false,
+    })
+  }
+
+  it.push(identityGroupTransform())
+  return { ty: 'gr', nm: shape.id || 'Shape', np: it.length, cix: 2, bm: 0, hd: false, it }
 }
 
 // ── Lottie property helpers ───────────────────────────────────
@@ -492,47 +685,82 @@ export function buildLottieJson(
   const vb          = svgEl.viewBox?.baseVal
   const W           = vb?.width  ?? 400
   const H           = vb?.height ?? 400
-  // Use the TRUE staggered sequence length (max of delay + duration across all
-  // elements), not just baseDuration. With staggered presets the later elements
-  // don't finish — or even start — until well after baseDuration, so sampling
-  // only baseDuration truncates the animation and leaves most elements invisible.
-  // computeSequenceDuration reads the live CSS timings (speed already baked in).
-  const seqMs       = computeSequenceDuration(svgEl)
-  const duration    = seqMs > 0 ? seqMs / 1000 : preset.baseDuration / params.speed
+  const view: Matrix = [1, 0, 0, 1, -(vb?.x ?? 0), -(vb?.y ?? 0)]
+  // The whole play: staggered elements finish well after baseDuration, and
+  // bounce and in-out come back again.
+  const duration    = computeCycleDuration(svgEl) / 1000
   const totalFrames = Math.max(1, Math.round(duration * FRAME_RATE))
 
-  const animatedEls = [...svgEl.querySelectorAll<SVGElement>('[data-rf-anim]')]
+  // ── Pass 1: geometry ─────────────────────────────────────────
+  // Read colours with the artwork on show. Some presets animate fill opacity,
+  // so the frame that happens to be on screen can be half faded.
+  stepToTime(svgEl, params.direction === 'out' ? 0 : computeSequenceDuration(svgEl) / 1000)
+  const runs = toLottieOrder(collectRuns(svgEl, view))
 
-  // ── Pass 1: collect shape geometry ──────────────────────────
-  // getBBox() returns the bounding box in SVG user units, unaffected by CSS
-  // transforms, so it gives us the element's natural resting position.
-  const shapeItems   = new Map<SVGElement, unknown[]>()
-  const naturalCenters = new Map<SVGElement, [number, number]>()
+  // ── Pass 2: motion ───────────────────────────────────────────
+  // Each owner moves with every ancestor, animated or not.
+  interface Link { el: SVGElement; fixed: Matrix | null; opacity: number }
+  interface Motion {
+    chain: Link[]
+    /** Undoes the resting position already baked into the points. */
+    unrest: Matrix
+    pivot: Pt
+    opacity: number[]
+    position: Pt[]
+    scale: Pt[]
+    rotation: number[]
+  }
+  const motions = new Map<SVGElement, Motion>()
 
-  animatedEls.forEach(el => {
-    shapeItems.set(el, buildShapeItems(el))
-    try {
-      const bb = (el as SVGGraphicsElement).getBBox()
-      naturalCenters.set(el, [bb.x + bb.width/2, bb.y + bb.height/2])
-    } catch {
-      naturalCenters.set(el, [W/2, H/2])
+  for (const { owner } of runs) {
+    if (!owner || motions.has(owner)) continue
+    const chain: Link[] = []
+    for (let el: SVGElement | null = owner; el; el = el.parentElement as SVGElement | null) {
+      const animated = el.hasAttribute('data-rf-anim')
+      const fixed = animated ? null : el === svgEl ? IDENTITY : staticMatrix(el)
+      chain.unshift({ el, fixed, opacity: parseFloat(window.getComputedStyle(el).opacity) || 0 })
+      if (el === svgEl) break
     }
-  })
-
-  // ── Pass 2: sample CSS animation ────────────────────────────
-  type Sample = { opacity:number; tx:number; ty:number; sx:number; sy:number; r:number }
-  const samples = new Map<SVGElement, Sample[]>()
-  animatedEls.forEach(el => samples.set(el, []))
+    const rest = chain.reduce<Matrix>((m, link) => multiply(m, link.fixed ?? IDENTITY), view)
+    motions.set(owner, {
+      chain, unrest: invert(rest) ?? IDENTITY, pivot: apply(rest, originOf(owner)),
+      opacity: [], position: [], scale: [], rotation: [],
+    })
+  }
 
   for (let f = 0; f <= totalFrames; f++) {
     stepToTime(svgEl, (f / totalFrames) * duration)
     svgEl.getBoundingClientRect() // force layout flush
 
-    animatedEls.forEach(el => {
-      const cs      = window.getComputedStyle(el)
-      const opacity = parseFloat(cs.opacity ?? '1')
-      const dec     = decomposeCssMatrix(cs.transform ?? 'none')
-      samples.get(el)!.push({ opacity, ...dec })
+    const seen = new Map<SVGElement, { matrix: Matrix; opacity: number }>()
+    const sample = (el: SVGElement) => {
+      let value = seen.get(el)
+      if (!value) {
+        const cs = window.getComputedStyle(el)
+        const opacity = parseFloat(cs.opacity)
+        value = {
+          matrix: withOrigin(el, parseCssMatrix(cs.transform)),
+          opacity: Number.isFinite(opacity) ? opacity : 1,
+        }
+        seen.set(el, value)
+      }
+      return value
+    }
+
+    motions.forEach(motion => {
+      let matrix = view
+      let opacity = 1
+      for (const link of motion.chain) {
+        const now = link.fixed ? { matrix: link.fixed, opacity: link.opacity } : sample(link.el)
+        matrix = multiply(matrix, now.matrix)
+        opacity *= now.opacity
+      }
+      matrix = multiply(matrix, motion.unrest)
+      const { sx, sy, r } = decompose(matrix, motion.rotation.at(-1) ?? 0)
+      motion.opacity.push(opacity)
+      motion.position.push(apply(matrix, motion.pivot))
+      motion.scale.push([sx, sy])
+      motion.rotation.push(r)
     })
   }
 
@@ -546,21 +774,25 @@ export function buildLottieJson(
   const TOL_SCALE    = 0.5                          // percent
   const TOL_ROTATION = 0.5                          // degrees
 
-  const layers: LottieLayer[] = animatedEls.map((el, i) => {
-    const data = samples.get(el)!
-    const [ncx, ncy] = naturalCenters.get(el) ?? [W/2, H/2]
+  const still = (k: unknown) => ({ a: 0, k })
 
-    const o = lottieScalar(data.map((d, f) => ({ t:f, v: d.opacity * 100 })), TOL_OPACITY)
-    const p = lottieVec(data.map((d, f) => ({ t:f, v: [ncx + d.tx, ncy + d.ty, 0] as [number,number,number] })), TOL_POSITION)
-    const s = lottieVec(data.map((d, f) => ({ t:f, v: [d.sx*100, d.sy*100, 100] as [number,number,number] })), TOL_SCALE)
-    const r = lottieScalar(data.map((d, f) => ({ t:f, v: d.r })), TOL_ROTATION)
+  const layers: LottieLayer[] = runs.map(({ owner, shapes }, i) => {
+    const motion = owner && motions.get(owner)
+    const ks = motion
+      ? {
+          o: lottieScalar(motion.opacity.map((v, t) => ({ t, v: v * 100 })), TOL_OPACITY),
+          r: lottieScalar(motion.rotation.map((v, t) => ({ t, v })), TOL_ROTATION),
+          p: lottieVec(motion.position.map(([x, y], t) => ({ t, v: [x, y, 0] as [number,number,number] })), TOL_POSITION),
+          a: still([round3(motion.pivot[0]), round3(motion.pivot[1]), 0]),
+          s: lottieVec(motion.scale.map(([x, y], t) => ({ t, v: [x*100, y*100, 100] as [number,number,number] })), TOL_SCALE),
+        }
+      : { o: still(100), r: still(0), p: still([0, 0, 0]), a: still([0, 0, 0]), s: still([100, 100, 100]) }
 
     return {
       ddd: 0, ind: i+1, ty: 4,
-      nm:  el.id || `${el.tagName} ${i+1}`,
+      nm:  owner ? owner.id || `${owner.tagName} ${i+1}` : `Still artwork ${i+1}`,
       sr:  1,
-      ks:  { o, r, p, a: { a:0, k:[round3(ncx), round3(ncy), 0] }, s },
-      shapes: shapeItems.get(el) ?? [],
+      ks, shapes,
       ao: 0, ip: 0, op: totalFrames, st: 0, bm: 0,
     }
   })

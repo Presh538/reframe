@@ -1,9 +1,14 @@
 'use client'
 
 import { SignInButton, useAuth } from '@clerk/nextjs'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
+import { trackPlanSelected, trackUpgradeOfferViewed } from '@/lib/analytics'
 import { startCheckout } from '@/lib/billing/checkout-client'
+import { PRICE, PROJECT_PASS_AI_CREDITS, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
+import { rememberSignInIntent } from '@/lib/billing/resume'
+import type { UpgradeRequestSource } from '@/lib/billing/upgrade-prompt'
+import { useEntitlements } from '@/lib/billing/useEntitlements'
 import styles from './UpgradeModal.module.css'
 import { useModalDismiss } from './useModalDismiss'
 import modalBackdropStyles from './ModalBackdrop.module.css'
@@ -12,15 +17,12 @@ import modalSurfaceStyles from './ModalSurface.module.css'
 /**
  * Upgrade modal — Figma node 102:1913.
  *
- * Offers the two things a customer can actually buy: the Pro subscription and
- * the one-off credit pack. Each plan states only what Pro enforces today — the
- * AI allowance and the billing terms. The source design listed template counts,
- * project limits and export tiers from the template it was built from; none of
- * those are gated in this codebase, so advertising them here would charge for
- * what free accounts already get. When a gate lands (4K export is the obvious
- * first one), add its line to the Pro plan below.
+ * Three things to buy, each answering a different moment: a Project Pass for
+ * finishing one job, Pro for regular work, and AI credits for running out of
+ * generations. It opens on the one that fits what the visitor was doing.
  *
- * Prices are display copy and must match the Polar products behind each
+ * Every line names something the code enforces today. Prices come from
+ * lib/billing/offer and must match the Polar products behind each
  * `productKey`: Polar is the source of truth at checkout, so a mismatch would
  * show the customer one price and charge another.
  */
@@ -39,52 +41,87 @@ type Plan = {
 
 const PLANS: Plan[] = [
   {
+    id: 'project',
+    tab: 'One project',
+    productKey: 'project_pass_7d',
+    chip: 'PROJECT PASS',
+    title: 'Finish it with a',
+    lede: 'For one logo, icon or illustration. Pay once and export it every way you need.',
+    price: PRICE.projectPass,
+    meta: ['one-time', 'no renewal'],
+    features: [
+      `Unlimited clean exports of one artwork for ${PROJECT_PASS_DAYS} days`,
+      'GIF, WebM, Lottie and animated SVG',
+      'Revised files with the same name are covered',
+      `${PROJECT_PASS_AI_CREDITS} AI generations to use in those ${PROJECT_PASS_DAYS} days`,
+      'Secure checkout — we never see your card',
+    ],
+    cta: 'Get the Project Pass',
+  },
+  {
     id: 'pro',
-    tab: 'Monthly plan',
+    tab: 'Pro monthly',
     productKey: 'pro_monthly',
     chip: 'PRO ✦ Plan',
     title: 'Upgrade to',
-    lede: 'Keep animating without running out. Pro gives you 300 AI generations every month.',
-    price: '$4.99',
+    lede: 'For regular work. Every export clean, for as many projects as you like.',
+    price: PRICE.pro,
     meta: ['per month', 'billed monthly'],
     features: [
-      '300 AI generations or watermark-free exports a month',
-      'Fresh credits each billing period',
-      'Failed generations are never charged',
+      'Unlimited clean exports of any artwork',
+      'GIF, WebM, Lottie and animated SVG',
+      '300 AI generations a month',
       'Cancel anytime, access runs to the period end',
       'Secure checkout — we never see your card',
     ],
-    cta: 'Upgrade Now',
+    cta: 'Upgrade to Pro',
   },
   {
     id: 'credits',
-    tab: 'Credit pack',
+    tab: 'AI credits',
     productKey: 'ai_credits_25',
     chip: '25 CREDITS',
     title: 'Top up with',
-    lede: 'A one-off pack for when you just need a few more generations. No subscription.',
-    price: '$2.99',
+    lede: 'More AI generations when you run out. No subscription.',
+    price: PRICE.credits,
     meta: ['one-time', 'no renewal'],
     features: [
-      '25 AI generations, or watermark-free exports',
+      '25 AI generations',
       'Credits never expire',
       'Failed generations are never charged',
-      'Removes the export watermark, one credit per export',
       'Secure checkout — we never see your card',
     ],
     cta: 'Buy 25 credits',
   },
 ]
 
-export function UpgradeModal({ onClose }: { onClose: () => void }) {
+/** The offer that answers each reason for opening this. */
+const LEAD: Record<UpgradeRequestSource, string> = {
+  export: 'project',
+  header: 'pro',
+  ai_out_of_credits: 'pro',
+  ai_guest_limit: 'pro',
+}
+
+export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource; onClose: () => void }) {
   const { isSignedIn } = useAuth()
-  const [planId, setPlanId] = useState(PLANS[0].id)
+  const { offers } = useEntitlements()
+  // Only what this deployment can sell. Before the answer arrives, show all.
+  const plans = offers.length > 0 ? PLANS.filter((candidate) => offers.includes(candidate.productKey)) : PLANS
+  const [planId, setPlanId] = useState(LEAD[source])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
-  const plan = PLANS.find((candidate) => candidate.id === planId) ?? PLANS[0]
+  const plan = plans.find((candidate) => candidate.id === planId) ?? plans[0]
+
+  const viewed = useRef(false)
+  useEffect(() => {
+    if (viewed.current) return
+    viewed.current = true
+    trackUpgradeOfferViewed({ source, plan: plan.id })
+  }, [source, plan.id])
 
   useModalDismiss(dialogRef, closeRef, onClose)
 
@@ -98,24 +135,31 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
   const onTabKeyDown = useCallback((event: React.KeyboardEvent) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    const index = PLANS.findIndex((candidate) => candidate.id === planId)
+    const index = plans.findIndex((candidate) => candidate.id === planId)
     const next = event.key === 'ArrowRight' ? index + 1 : index - 1
-    const target = PLANS[(next + PLANS.length) % PLANS.length]
+    const target = plans[(next + plans.length) % plans.length]
     selectPlan(target.id)
     document.getElementById(`upgrade-tab-${target.id}`)?.focus()
-  }, [planId, selectPlan])
+  }, [planId, plans, selectPlan])
 
   const buy = useCallback(async () => {
     setBusy(true)
     setError('')
+    trackPlanSelected({ plan: plan.id, source, signedIn: true })
     try {
       // Navigates away on success, so `busy` is never cleared on the happy path.
-      await startCheckout(plan.productKey)
+      await startCheckout(plan.productKey, source)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'We couldn’t start checkout.')
       setBusy(false)
     }
-  }, [plan.productKey])
+  }, [plan.id, plan.productKey, source])
+
+  // Checkout opens by itself once they are signed in, so choosing is one step.
+  const chooseSignedOut = useCallback(() => {
+    trackPlanSelected({ plan: plan.id, source, signedIn: false })
+    rememberSignInIntent({ type: 'checkout', productKey: plan.productKey, source })
+  }, [plan.id, plan.productKey, source])
 
   return (
     <motion.div
@@ -152,7 +196,7 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className={styles.tabs} role="tablist" aria-label="Choose a plan">
-          {PLANS.map((candidate) => {
+          {plans.map((candidate) => {
             const selected = candidate.id === plan.id
             return (
               <button
@@ -200,12 +244,13 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
           </button>
         ) : (
           <SignInButton mode="modal">
-            <button type="button" className={styles.cta}>Sign in to continue</button>
+            <button type="button" className={styles.cta} onClick={chooseSignedOut}>{plan.cta}</button>
           </SignInButton>
         )}
 
         <p className={styles.footnote}>
-          Billed by Polar, our merchant of record. Manage or cancel anytime from your avatar → Billing.
+          {isSignedIn ? '' : 'You’ll sign in first, then go to checkout. '}
+          Billed by Polar, our merchant of record. Manage it anytime from your avatar → Billing.
         </p>
       </motion.div>
     </motion.div>

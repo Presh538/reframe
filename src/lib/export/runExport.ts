@@ -99,7 +99,7 @@ export async function runExport({
 
     } else if (format === 'svg') {
       const { exportAnimatedSvg } = await import('./svg')
-      exportAnimatedSvg(svgEl, animation.id)
+      exportAnimatedSvg(svgEl, animation.id, params.loop !== 'once')
       onSuccess('SVG exported ✓')
 
     } else if (format === 'embed') {

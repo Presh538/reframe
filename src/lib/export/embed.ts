@@ -7,6 +7,7 @@
  * specificity, no class-name collisions in the host page).
  */
 
+import { animatedElements } from '@/lib/svg/animate'
 export function generateEmbedHtml(svgEl: SVGSVGElement, presetName: string): string {
   // Clone so we never mutate the live preview element
   const clone = svgEl.cloneNode(true) as SVGSVGElement
@@ -17,7 +18,7 @@ export function generateEmbedHtml(svgEl: SVGSVGElement, presetName: string): str
   styleEl?.remove()
 
   // Strip internal helper attributes — not needed in the output
-  clone.querySelectorAll<SVGElement>('[data-rf-anim]').forEach(el =>
+  animatedElements(clone).forEach(el =>
     el.removeAttribute('data-rf-anim'),
   )
   clone.querySelectorAll<SVGElement>('[data-rf-stroke-added]').forEach(el =>

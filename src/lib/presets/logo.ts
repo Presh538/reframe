@@ -81,7 +81,7 @@ export const logoPresets: Preset[] = [
         const kf = usedSyntheticStroke
           ? (isOut ? 'rf-draw-r' : 'rf-draw')
           : (isOut ? 'rf-draw-native-r' : 'rf-draw-native')
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },
@@ -105,7 +105,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.06
         const kf = p.direction === 'out' ? 'rf-fus-r' : 'rf-fus'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.22,1,.36,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.22,1,.36,1)`, delay)
       })
     },
   },
@@ -129,7 +129,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.07
         const kf = p.direction === 'out' ? 'rf-bi-r' : 'rf-bi'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both`, delay)
       })
     },
   },
@@ -153,7 +153,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity, filter'
         const delay = p.delay + i * 0.07
         const kf = p.direction === 'out' ? 'rf-blur-out' : 'rf-blur-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },
@@ -177,7 +177,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.06
         const kf = p.direction === 'out' ? 'rf-skew-out' : 'rf-skew-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },
@@ -238,7 +238,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.05
         const kf = p.direction === 'out' ? 'rf-sli-out' : 'rf-sli-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.22,1,.36,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.22,1,.36,1)`, delay)
       })
     },
   },
@@ -262,7 +262,7 @@ export const logoPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.05
         const kf = p.direction === 'out' ? 'rf-zout' : 'rf-zin'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.4,0,.2,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.4,0,.2,1)`, delay)
       })
     },
   },
@@ -291,7 +291,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         const delay = p.delay + i * 0.08
         const kf = p.direction === 'out' ? 'rf-casc-out' : 'rf-casc-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },

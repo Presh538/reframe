@@ -4,6 +4,11 @@ import { SignInButton, UserButton, useAuth } from '@clerk/nextjs'
 import { CreditCard } from 'lucide-react'
 import { AccountBilling, CheckoutFeedback } from './AccountBilling'
 import { SignUpWelcome } from './SignUpWelcome'
+import { useEffect, useRef } from 'react'
+import { startCheckout } from '@/lib/billing/checkout-client'
+import { forgetSignInIntent, takeSignInIntent } from '@/lib/billing/resume'
+import { refreshEntitlements } from '@/lib/billing/useEntitlements'
+import { useToast } from '@/components/ui/Toast'
 
 /**
  * Sign-in affordance for the TopBar.
@@ -48,8 +53,37 @@ const PILL: React.CSSProperties = {
   whiteSpace: 'nowrap',
 }
 
-function AuthControlInner() {
+/**
+ * Carries on with whatever someone signed in for: the checkout they had chosen
+ * or the export they were about to make. Without it, signing in to buy landed
+ * on the editor with the purchase forgotten.
+ */
+function useResumeAfterSignIn(isSignedIn: boolean | undefined, onOpenExport: () => void) {
+  const { toast } = useToast()
+  const wasSignedIn = useRef<boolean | undefined>(undefined)
+
+  useEffect(() => {
+    if (isSignedIn === undefined) return
+    // Signing in or out inside Clerk's modal doesn't reload the page, so the
+    // plan and allowance on screen would still be the other state's.
+    if (wasSignedIn.current !== undefined && wasSignedIn.current !== isSignedIn) refreshEntitlements()
+    wasSignedIn.current = isSignedIn
+    if (!isSignedIn) return
+
+    const intent = takeSignInIntent()
+    if (intent?.type === 'export') onOpenExport()
+    if (intent?.type === 'checkout') {
+      toast('Opening checkout…', 'info')
+      startCheckout(intent.productKey, intent.source).catch((error: unknown) => {
+        toast(error instanceof Error ? error.message : 'We couldn’t start checkout.', 'error')
+      })
+    }
+  }, [isSignedIn, onOpenExport, toast])
+}
+
+function AuthControlInner({ onOpenExport }: { onOpenExport: () => void }) {
   const { isLoaded, isSignedIn } = useAuth()
+  useResumeAfterSignIn(isSignedIn, onOpenExport)
 
   // Reserve nothing while resolving: the bar simply looks as it does today.
   if (!isLoaded) return null
@@ -57,7 +91,7 @@ function AuthControlInner() {
   if (isSignedIn) {
     return (
       <>
-      <CheckoutFeedback />
+      <CheckoutFeedback onOpenExport={onOpenExport} />
       {/* Mounted here so it can only run with ClerkProvider above it and a
           resolved session -- the greeting depends on both. */}
       <SignUpWelcome />
@@ -86,6 +120,7 @@ function AuthControlInner() {
       <button
         type="button"
         style={PILL}
+        onClick={forgetSignInIntent}
         onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.12)')}
         onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
       >
@@ -95,9 +130,9 @@ function AuthControlInner() {
   )
 }
 
-export function AuthControl() {
+export function AuthControl({ onOpenExport }: { onOpenExport: () => void }) {
   // Guarded at the boundary so the Clerk hook is never called without a
   // provider mounted above it.
   if (!CLERK_CONFIGURED) return null
-  return <AuthControlInner />
+  return <AuthControlInner onOpenExport={onOpenExport} />
 }
