@@ -20,7 +20,7 @@ import { triggerDownload } from './css'
 
 /**
  * Presets whose signature effect lives in a property this exporter does not
- * sample (stroke-dashoffset, clip-path, filter, fill/colour). Their Lottie
+ * sample (stroke-dashoffset, clip-path, filter, fill/colour, skew). Their Lottie
  * file keeps any opacity/transform motion but loses the effect itself, so the
  * export dialog warns before the user downloads one.
  */
@@ -30,6 +30,7 @@ export const LOTTIE_LOSSY_PRESETS: ReadonlySet<string> = new Set([
   'fill-reveal', 'liquid-morph',                                    // clip / shape
   'glow-pulse', 'blur-rise', 'fade-blur',                           // filter
   'color-pop', 'hue-sweep',                                         // colour
+  'skew-reveal', 'wave-path',                                       // skew
 ])
 
 // ── Types ─────────────────────────────────────────────────────
@@ -520,6 +521,66 @@ function collectRuns(svgEl: SVGSVGElement, view: Matrix): ShapeRun[] {
 
   walk(svgEl, null, view, 1)
   return runs
+}
+
+/** What a Lottie file of this artwork would leave out or change. */
+export interface LottieLosses {
+  /** Names of the parts that go missing, ready to put in a sentence. */
+  missing: string[]
+  /** Gradients are kept, but as one flat colour. */
+  flatGradients: boolean
+}
+
+/**
+ * Checks the artwork itself, whatever preset is on it, so the export dialog can
+ * say what will be lost before someone spends an export on the file. Walks the
+ * same visible elements as collectRuns.
+ */
+export function findLottieLosses(svgEl: SVGSVGElement): LottieLosses {
+  const missing = new Set<string>()
+  let flatGradients = false
+
+  const walk = (el: Element) => {
+    const tag = el.tagName.toLowerCase()
+    if (NOT_PAINTED.has(tag)) return
+    const cs = window.getComputedStyle(el)
+    if (cs.display === 'none') return
+
+    if (tag === 'text') { if (el.textContent?.trim()) missing.add('text'); return }
+    if (tag === 'image') { missing.add('images'); return }
+    if (tag === 'use') { missing.add('reused symbols'); return }
+
+    // The attributes, not computed style: presets animate clip-path and filter,
+    // and what a preset loses is LOTTIE_LOSSY_PRESETS' business.
+    if (/url\(/.test(el.getAttribute('clip-path') ?? '') || /url\(/.test(el.getAttribute('mask') ?? '')) missing.add('clipping and masks')
+    if (/url\(/.test(el.getAttribute('filter') ?? '')) missing.add('shadows and filters')
+
+    if (SHAPE_TAGS.has(tag)) {
+      for (const paint of [cs.fill, cs.stroke]) {
+        if (!paint.startsWith('url(')) continue
+        if (gradientColor(svgEl, paint)) flatGradients = true
+        else missing.add('pattern fills')
+      }
+      return
+    }
+    for (const child of Array.from(el.children)) walk(child)
+  }
+
+  walk(svgEl)
+  return { missing: [...missing], flatGradients }
+}
+
+/** The warning shown in the export dialog, or null when nothing is lost. */
+export function describeLottieLosses({ missing, flatGradients }: LottieLosses, presetId: string | null): string | null {
+  const parts = [...missing]
+  if (presetId !== null && LOTTIE_LOSSY_PRESETS.has(presetId)) parts.push('this preset’s main effect')
+  if (!parts.length && !flatGradients) return null
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
+  return [
+    parts.length ? `Lottie will leave out ${list}.` : null,
+    flatGradients ? 'Gradients become one flat colour in Lottie.' : null,
+    'Export animated SVG to keep everything.',
+  ].filter(Boolean).join(' ')
 }
 
 /** Lottie needs one flat colour here, so a gradient becomes its average. */

@@ -35,25 +35,18 @@ export async function sanitizeSvgClient(raw: string): Promise<string> {
 
 // ── File validation ───────────────────────────────────────────
 
-// Pro tier limits — hidden until billing is live. Re-enable FREE_MAX_BYTES check when ready.
-// const FREE_MAX_BYTES = 10 * 1024 * 1024   // 10 MB — free tier
-const PRO_MAX_BYTES = 50 * 1024 * 1024   // 50 MB — hard cap (pro tier, TODO: enforce server-side)
+/** The same for everyone. /api/validate-svg enforces it again on the server. */
+const MAX_BYTES = 50 * 1024 * 1024
 
 export interface FileValidationResult {
   ok: boolean
   error?: string
-  /** True when the file is valid but requires a Pro plan to process */
-  requiresPro?: boolean
 }
 
 export function validateSvgFile(file: File): FileValidationResult {
-  if (file.size > PRO_MAX_BYTES) {
+  if (file.size > MAX_BYTES) {
     return { ok: false, error: `File too large (max 50 MB). Got ${(file.size / 1024 / 1024).toFixed(1)} MB.` }
   }
-  // Pro gate hidden — re-enable when billing is live:
-  // if (file.size > FREE_MAX_BYTES) {
-  //   return { ok: false, requiresPro: true, error: `Files over 10 MB require a Pro plan.` }
-  // }
 
   const isSvgMime = file.type === 'image/svg+xml'
   const isSvgExt = file.name.toLowerCase().endsWith('.svg')

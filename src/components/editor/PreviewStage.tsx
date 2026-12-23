@@ -455,8 +455,7 @@ export function PreviewStage() {
   const handleFile = useCallback(async (file: File) => {
     const validation = validateSvgFile(file)
     if (!validation.ok) {
-      // TODO (pricing): swap this for a Pro upgrade modal once billing is live
-      toast(validation.requiresPro ? '✦ Pro plan required — files over 10 MB' : validation.error!, 'error')
+      toast(validation.error!, 'error')
       return
     }
     const raw = await file.text()

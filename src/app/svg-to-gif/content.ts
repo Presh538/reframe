@@ -22,13 +22,15 @@ export const config: LandingConfig = {
   ],
   whyHeading: 'Why export SVG as GIF?',
   whyParagraphs: [
-    'SVG is perfect for the web, but GIF goes everywhere SVG can’t — Slack, email, X/Twitter, Discord, README files, and presentations all accept GIF but not animated SVG. Converting an animated SVG to GIF lets your motion play anywhere, with no embed code or special support required.',
+    'SVG is perfect for the web, but GIF goes everywhere SVG can’t — Slack, email, X/Twitter, Discord, README files, and presentations all accept GIF but not animated SVG. Converting an animated SVG to GIF lets your motion play anywhere, with no embed code or special support required. For your own website, export the animated SVG instead: it stays sharp at any size and is usually a smaller file.',
     'Reframe handles the whole pipeline in one place: animate the SVG, then export a GIF tuned to your needs — transparent background for overlays, higher frame rate for smooth motion, or lower quality for a lightweight file. It runs in the browser and needs no After Effects, plugins, or code.',
   ],
   faqs: [
     ['How do I convert an SVG to an animated GIF?', 'Upload your SVG to Reframe, animate it with an AI prompt or a preset, set your quality and frame rate, then export to GIF. It all happens in your browser. Sign in free for GIFs without a watermark.'],
     ['Can I export a GIF with a transparent background?', 'Yes. Reframe supports transparent-background GIF export, so your animation sits cleanly over any color or image.'],
     ['Can I control the GIF quality and frame rate?', 'Yes. You can set quality from 10% to 100% and frame rate from 5 to 50 FPS, trading smoothness and sharpness against file size.'],
+    ['Should I use a GIF or an animated SVG?', 'Use a GIF where SVG isn’t accepted: email, chat, social posts and slides. Use an animated SVG on a website, where it stays sharp at any size and needs no player. Reframe exports both from the same animation.'],
+    ['Why does my GIF look different from the SVG?', 'GIF holds at most 256 colours per frame, and each pixel is either solid or fully transparent. Soft shadows, gradients and faint edges can show banding or a hard edge. Export WebM or animated SVG if you need them smooth.'],
     ['Is the SVG to GIF converter free?', IS_IT_FREE],
   ],
   finalHeading: 'Turn your SVG into a GIF',

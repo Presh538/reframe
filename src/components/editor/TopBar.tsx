@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { SliderDotGrid } from '@/components/ui/SliderDotGrid'
 import { useEditorStore, selectCanExport, selectSvgReady, liveSvgRef } from '@/lib/store/editor'
@@ -24,7 +24,7 @@ import { useToast } from '@/components/ui/Toast'
 import { CodeSheet } from '@/components/ui/CodeSheet'
 import { AuthControl } from '@/components/editor/AuthControl'
 import { animatedElements, computeCycleDuration } from '@/lib/svg/animate'
-import { LOTTIE_LOSSY_PRESETS } from '@/lib/export/lottie'
+import { describeLottieLosses, findLottieLosses } from '@/lib/export/lottie'
 import type { ExportFormat } from '@/types'
 import topbarStyles from './TopBar.module.css'
 import modalBackdropStyles from './ModalBackdrop.module.css'
@@ -394,9 +394,12 @@ function ExportModal({
   const [fps, setFps] = useState(25)
   const activePresetId = useEditorStore(s => s.activePresetId)
   // Lottie ignores quality and frame rate, so that row explains instead what
-  // the file will lose for presets the exporter cannot fully translate.
-  const lottieLossy = appMode === 'animate' && format === 'lottie'
-    && activePresetId !== null && LOTTIE_LOSSY_PRESETS.has(activePresetId)
+  // the file will lose from the artwork or the preset.
+  const lottieWarning = useMemo(() => (
+    appMode === 'animate' && format === 'lottie' && liveSvgRef.current
+      ? describeLottieLosses(findLottieLosses(liveSvgRef.current), activePresetId)
+      : null
+  ), [appMode, format, activePresetId])
 
   // What this export will be, said before it happens. 3D exports aren't metered.
   const outlook = useExportOutlook()
@@ -404,8 +407,13 @@ function ExportModal({
   const showTerms = appMode === 'animate' && outlook?.kind !== 'unlimited'
   const limitKind = appMode === 'animate' && (outlook?.kind === 'sign_in' || outlook?.kind === 'limit') ? outlook.kind : null
   const blocked = limitKind !== null && !canWatermark(format)
-  /** Room for the terms line; everything below it moves down by this much. */
-  const shift = showTerms ? 52 : 0
+  // The warning is as long as the list of what gets lost. Past the room the
+  // sliders leave it, everything below moves down.
+  const [warningHeight, setWarningHeight] = useState(0)
+  const measureWarning = useCallback((el: HTMLParagraphElement | null) => setWarningHeight(el?.offsetHeight ?? 0), [])
+  const warningOverflow = lottieWarning ? Math.max(0, warningHeight - 64) : 0
+  /** Room for the terms line and a long warning; the buttons move down by this much. */
+  const shift = (showTerms ? 52 : 0) + warningOverflow
 
   useEffect(() => {
     if (limitKind) trackExportLimitShown({ kind: limitKind, format })
@@ -562,8 +570,9 @@ function ExportModal({
             </div>
           </div>
 
-          {lottieLossy ? (
+          {lottieWarning ? (
             <p
+              ref={measureWarning}
               role="note"
               style={{
                 ...f, position: 'absolute', left: 15.5, top: 403.5, width: 457, margin: 0,
@@ -572,8 +581,7 @@ function ExportModal({
                 fontSize: 13, lineHeight: '18px', letterSpacing: 0.026,
               }}
             >
-              Lottie keeps movement, fades and scale, but this preset&apos;s main effect
-              (drawing, blur, clipping or colour) won&apos;t carry over. Export GIF or WebM to keep it.
+              {lottieWarning}
             </p>
           ) : (<>
           <div style={{ position: 'absolute', left: 15.5, top: 403.5, width: 222 }}>
@@ -588,7 +596,7 @@ function ExportModal({
           </>)}
 
           {showTerms && (
-            <div style={{ position: 'absolute', left: 15.5, top: 480, width: 457 }}>
+            <div style={{ position: 'absolute', left: 15.5, top: 480 + warningOverflow, width: 457 }}>
               <ExportTerms outlook={outlook} format={format} />
             </div>
           )}

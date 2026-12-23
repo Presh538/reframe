@@ -14,10 +14,10 @@ const APP_URL  = process.env.NEXT_PUBLIC_APP_URL ?? 'https://reframeo.com'
 const APP_NAME = 'Reframe'
 const TITLE    = 'Reframe — Free AI SVG Animator Online'
 const DESCRIPTION =
-  'Free online SVG animator with AI. Describe the motion in plain English or pick a preset, then export GIF, WebM or Lottie JSON. No code, no After Effects.'
+  'Free online SVG animator with AI. Describe the motion in plain English or pick a preset, then export animated SVG, GIF, WebM or Lottie. No After Effects.'
 
 // One-line summary used for AI answer engines and social cards.
-const TAGLINE = 'Free AI-powered SVG animator: type a prompt or pick a preset, then export to GIF, WebM, or Lottie.'
+const TAGLINE = 'Free AI-powered SVG animator: type a prompt or pick a preset, then export animated SVG, GIF, WebM or Lottie.'
 
 // OG image — self-hosted from /public (1200x630, optimized to ~360 KB so
 // chat scrapers like WhatsApp, which drop images >~600 KB, render it).

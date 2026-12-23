@@ -1,5 +1,5 @@
 import { cycleKeyframes, parseKeyframes, reverseEasing } from '@/lib/export/loop'
-import { appendShape, decompose, svgDToLottieBeziers, toLottieOrder, tokenizePath, type ShapeRun } from '@/lib/export/lottie'
+import { appendShape, decompose, describeLottieLosses, svgDToLottieBeziers, toLottieOrder, tokenizePath, type ShapeRun } from '@/lib/export/lottie'
 import { animationDirection, iterationCount } from '@/lib/svg/animate'
 import { DEFAULT_PARAMS } from '@/types'
 
@@ -110,5 +110,22 @@ describe('Lottie export', () => {
   test('a flip passes through negative scale instead of turning', () => {
     const { sx, sy, r } = decompose([-0.5, 0, 0, 1, 0, 0], 0)
     expect([sx, sy, r].map(n => Math.round(n * 100) / 100 + 0)).toEqual([-0.5, 1, 0])
+  })
+})
+
+describe('Lottie export warning', () => {
+  it('says nothing when the file loses nothing', () => {
+    expect(describeLottieLosses({ missing: [], flatGradients: false }, 'bounce-in')).toBeNull()
+  })
+
+  it('lists lost artwork and the preset effect together', () => {
+    expect(describeLottieLosses({ missing: ['text', 'images'], flatGradients: true }, 'skew-reveal')).toBe(
+      'Lottie will leave out text, images and this preset’s main effect. '
+      + 'Gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
+  })
+
+  it('warns about flat gradients on their own', () => {
+    expect(describeLottieLosses({ missing: [], flatGradients: true }, null)).toBe(
+      'Gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
   })
 })
