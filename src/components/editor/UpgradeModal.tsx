@@ -4,7 +4,7 @@ import { SignInButton, useAuth } from '@clerk/nextjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import { trackPlanSelected, trackUpgradeOfferViewed } from '@/lib/analytics'
-import { startCheckout } from '@/lib/billing/checkout-client'
+import { onReturnToPage, startCheckout } from '@/lib/billing/checkout-client'
 import { PRICE, PROJECT_PASS_AI_CREDITS, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
 import { rememberSignInIntent } from '@/lib/billing/resume'
 import type { UpgradeRequestSource } from '@/lib/billing/upgrade-prompt'
@@ -142,12 +142,14 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
     document.getElementById(`upgrade-tab-${target.id}`)?.focus()
   }, [planId, plans, selectPlan])
 
+  useEffect(() => onReturnToPage(() => setBusy(false)), [])
+
   const buy = useCallback(async () => {
     setBusy(true)
     setError('')
     trackPlanSelected({ plan: plan.id, source, signedIn: true })
     try {
-      // Navigates away on success, so `busy` is never cleared on the happy path.
+      // Navigates away on success. Coming back clears `busy`.
       await startCheckout(plan.productKey, source)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'We couldn’t start checkout.')

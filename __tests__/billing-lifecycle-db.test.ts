@@ -15,7 +15,7 @@ import { getAccountAccess } from '@/lib/billing/entitlements'
 import { grantCredits, releaseAiCredit, reserveAiCredit } from '@/lib/billing/credits'
 import { beginExport, getExportAllowance, refundExport, settleExport } from '@/lib/billing/export-metering'
 import { getCreditBalance } from '@/lib/billing/balance'
-import { prepareCheckoutIntent } from '@/lib/billing/checkout-intent'
+import { prepareCheckoutIntent, resolveOpenCheckout } from '@/lib/billing/checkout-intent'
 
 jest.setTimeout(30000)
 const client = new PGlite()
@@ -239,7 +239,73 @@ it('prevents duplicate subscription checkout intents and idempotency-key product
   expect(first.createdIntent).toBeDefined()
   expect((await prepareCheckoutIntent(userId, 'pro_monthly', key)).existing?.id).toBe(first.createdIntent?.id)
   expect((await prepareCheckoutIntent(userId, 'pro_yearly', key)).error).toBeDefined()
-  expect((await prepareCheckoutIntent(userId, 'pro_yearly', randomUUID())).error).toBeDefined()
+  const second = await prepareCheckoutIntent(userId, 'pro_yearly', randomUUID())
+  expect(second.createdIntent).toBeUndefined()
+  expect(second.open?.id).toBe(first.createdIntent?.id)
+})
+
+describe('going back from a Pro checkout and opening it again', () => {
+  const HOUR = 3600000
+  async function leaveOpen({ ageMs = 0, checkoutId = 'pro-checkout' as string | null } = {}) {
+    await db.insert(schema.checkoutIntents).values({ userId, productKey: 'pro_monthly', providerCheckoutId: checkoutId,
+      status: checkoutId ? 'open' : 'pending', idempotencyKey: randomUUID(), createdAt: new Date(Date.now() - ageMs) })
+    return (await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).open!
+  }
+  const polar = (status: string | null, { expiresInMs = HOUR, sync = async () => {} }: { expiresInMs?: number; sync?: () => Promise<unknown> } = {}) => ({
+    getCheckout: async () => status === null ? null
+      : { status, url: 'https://polar.sh/checkout/pro', expiresAt: new Date(Date.now() + expiresInMs) },
+    syncSubscriptions: sync,
+  })
+  const canStartNew = async () => !!(await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).createdIntent
+  const statuses = async () => (await db.select().from(schema.checkoutIntents)).map(row => row.status)
+
+  it('sends them back to the same checkout while it can still be paid', async () => {
+    expect(await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar('open')))
+      .toEqual({ action: 'reuse', url: 'https://polar.sh/checkout/pro' })
+    expect(await statuses()).toEqual(['open'])
+  })
+  it.each([['expired', HOUR], ['failed', HOUR], ['open', -HOUR], [null, HOUR]])(
+    'starts a new one when Polar says %s', async (status, expiresInMs) => {
+      expect((await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar(status, { expiresInMs }))).action).toBe('retry')
+      expect(await statuses()).toEqual(['expired'])
+      expect(await canStartNew()).toBe(true)
+    })
+  it('does not offer a second checkout while a payment is processing or for another plan', async () => {
+    const open = await leaveOpen()
+    expect((await resolveOpenCheckout(open, 'pro_monthly', polar('confirmed'))).action).toBe('refuse')
+    expect((await resolveOpenCheckout(open, 'pro_monthly', polar('something-new'))).action).toBe('refuse')
+    expect((await resolveOpenCheckout(open, 'pro_yearly', polar('open'))).action).toBe('refuse')
+    expect(await canStartNew()).toBe(false)
+  })
+  it('recovers a missed payment instead of selling a second subscription', async () => {
+    const result = await resolveOpenCheckout(await leaveOpen(), 'pro_monthly',
+      polar('succeeded', { sync: () => syncSubscription(state()) }))
+    expect(result.action).toBe('retry')
+    expect((await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).error).toContain('already have a subscription')
+  })
+  it('waits when a fresh payment has no subscription yet, but not forever', async () => {
+    const fresh = await leaveOpen()
+    expect((await resolveOpenCheckout(fresh, 'pro_monthly', polar('succeeded'))).action).toBe('refuse')
+    expect(await canStartNew()).toBe(false)
+    await client.exec('DELETE FROM checkout_intent')
+    expect((await resolveOpenCheckout(await leaveOpen({ ageMs: 72 * HOUR }), 'pro_monthly', polar('succeeded'))).action).toBe('retry')
+    expect(await canStartNew()).toBe(true)
+  })
+  it('is not fooled by an old subscription when a fresh payment is still arriving', async () => {
+    await syncSubscription(state({ status: 'canceled', currentPeriodEnd: new Date(Date.now() - HOUR), endedAt: new Date(Date.now() - HOUR) }))
+    expect((await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar('succeeded'))).action).toBe('refuse')
+  })
+  it('changes nothing when Polar cannot be reached', async () => {
+    const down = { ...polar('open'), getCheckout: async () => { throw new Error('offline') } }
+    await expect(resolveOpenCheckout(await leaveOpen(), 'pro_monthly', down)).rejects.toThrow('offline')
+    expect(await statuses()).toEqual(['open'])
+  })
+  it('clears a checkout that never finished being created', async () => {
+    expect((await resolveOpenCheckout(await leaveOpen({ checkoutId: null }), 'pro_monthly', polar('open'))).action).toBe('refuse')
+    await client.exec('DELETE FROM checkout_intent')
+    expect((await resolveOpenCheckout(await leaveOpen({ checkoutId: null, ageMs: HOUR }), 'pro_monthly', polar('open'))).action).toBe('retry')
+    expect(await canStartNew()).toBe(true)
+  })
 })
 it('directs existing subscribers to billing management instead of charging for another subscription', async () => {
   await fulfillPaidOrder(order())

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import styles from './AccountBilling.module.css'
-import { startCheckout, trustedPolarUrl } from '@/lib/billing/checkout-client'
+import { onReturnToPage, startCheckout, trustedPolarUrl } from '@/lib/billing/checkout-client'
 import { FREE_CLEAN_EXPORTS_PER_MONTH, PRICE, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
 import { takeCheckout } from '@/lib/billing/resume'
 import { refreshEntitlements, useEntitlements } from '@/lib/billing/useEntitlements'
@@ -198,6 +198,12 @@ export function AccountBilling() {
       setBusy(false)
     }
   }
+
+  useEffect(() => onReturnToPage(() => {
+    setBusy(false)
+    setBuying(null)
+    setAnnouncement('')
+  }), [])
 
   async function buy(productKey: string, label: string) {
     setBuying(productKey)

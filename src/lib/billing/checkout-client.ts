@@ -18,15 +18,40 @@ export function trustedPolarUrl(raw: unknown): string {
   return url.toString()
 }
 
+/** The checkout being opened, so a double click cannot create two. */
+let opening: { productKey: string; done: Promise<void> } | null = null
+
+/**
+ * Runs when the visitor presses Back from checkout and the browser restores the
+ * page as they left it, with its buttons still saying "Opening checkout…".
+ */
+export function onReturnToPage(callback: () => void): () => void {
+  const listener = (event: PageTransitionEvent) => { if (event.persisted) callback() }
+  window.addEventListener('pageshow', listener)
+  return () => window.removeEventListener('pageshow', listener)
+}
+
 /**
  * Opens Polar checkout for a product. Throws a customer-readable Error on
  * failure; callers surface the message and stay on the page.
  */
-export async function startCheckout(productKey: string, source: OpenCheckout['source']): Promise<never | void> {
+export function startCheckout(productKey: string, source: OpenCheckout['source']): Promise<void> {
+  if (opening?.productKey === productKey) return opening.done
+  const attempt = { productKey, done: openCheckout(productKey, source) }
+  opening = attempt
+  const release = () => { if (opening === attempt) opening = null }
+  attempt.done.then(() => {
+    // The page is on its way out. Hold on until it has gone or come back.
+    const stop = onReturnToPage(() => { release(); stop() })
+    setTimeout(release, 5000)
+  }, release)
+  return attempt.done
+}
+
+async function openCheckout(productKey: string, source: OpenCheckout['source']): Promise<void> {
   const response = await fetch('/api/billing/checkout', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    // One key per click: a double-submit reuses the same checkout.
     body: JSON.stringify({ productKey, idempotencyKey: crypto.randomUUID() }),
   })
   const body = await response.json().catch(() => ({}))
