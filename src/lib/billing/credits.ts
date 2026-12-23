@@ -90,18 +90,23 @@ export async function grantCredits(input: {
   return transaction ? grantWithin(transaction) : getDatabase().transaction(grantWithin)
 }
 
-/** Reserves one AI unit and binds it to the earliest-expiring eligible grant. */
 /**
- * What a reserved unit is being spent on. Both draw from the same
- * ai_generation balance -- exports without a watermark are priced in the same
- * credits -- but they are recorded separately so usage stays legible.
+ * Whether an operation holds no credit. Clean exports are counted against a
+ * monthly allowance rather than the credit balance, so closing one must leave
+ * the balance alone. Exports from before that change did spend a credit and
+ * have an allocation row, so the rows decide, not the operation type.
  */
-export type UsageOperationType = 'ai_animation' | 'export_watermark_free'
+async function isCreditFree(tx: Transaction, operation: ReservedOperation): Promise<boolean> {
+  if (operation.operationType !== 'export_watermark_free') return false
+  const [allocation] = await tx.select({ id: usageCreditAllocations.usageOperationId }).from(usageCreditAllocations)
+    .where(eq(usageCreditAllocations.usageOperationId, operation.id)).limit(1)
+  return allocation === undefined
+}
 
+/** Reserves one AI unit and binds it to the earliest-expiring eligible grant. */
 export async function reserveAiCredit(input: {
   userId: string
   idempotencyKey: string
-  operationType?: UsageOperationType
 }): Promise<{ operationId: string; status: string; charged: boolean }> {
   return getDatabase().transaction(async (tx) => {
     const [existing] = await tx.select({
@@ -166,7 +171,7 @@ export async function reserveAiCredit(input: {
 
     const [operation] = await tx.insert(usageOperations).values({
       userId: input.userId,
-      operationType: input.operationType ?? 'ai_animation',
+      operationType: 'ai_animation',
       status: 'reserved',
       units: 1,
       idempotencyKey: input.idempotencyKey,
@@ -225,6 +230,12 @@ export async function completeAiCredit(input: {
       throw new CreditOperationStateError(`Cannot complete operation in ${operation.status} state`)
     }
 
+    if (await isCreditFree(tx, operation)) {
+      await tx.update(usageOperations).set({ status: 'succeeded', completedAt: new Date() })
+        .where(eq(usageOperations.id, operation.id))
+      return
+    }
+
     const [updatedAccount] = await tx.update(creditAccounts).set({
       reserved: sql`${creditAccounts.reserved} - ${operation.units}`,
       version: sql`${creditAccounts.version} + 1`,
@@ -272,6 +283,12 @@ async function releaseOperationWithin(
   operation: ReservedOperation,
   errorCode: string,
 ): Promise<void> {
+  if (await isCreditFree(tx, operation)) {
+    await tx.update(usageOperations).set({ status: 'released', errorCode, completedAt: new Date() })
+      .where(eq(usageOperations.id, operation.id))
+    return
+  }
+
   const allocations = await tx.select().from(usageCreditAllocations)
     .where(eq(usageCreditAllocations.usageOperationId, operation.id))
 

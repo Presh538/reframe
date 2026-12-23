@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import styles from './AccountBilling.module.css'
-import { startCheckout, trustedPolarUrl } from '@/lib/billing/checkout-client'
+import { onReturnToPage, startCheckout, trustedPolarUrl } from '@/lib/billing/checkout-client'
+import { FREE_CLEAN_EXPORTS_PER_MONTH, PRICE, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
+import { takeCheckout } from '@/lib/billing/resume'
+import { refreshEntitlements, useEntitlements } from '@/lib/billing/useEntitlements'
+import { trackPurchaseCompleted } from '@/lib/analytics'
 
 type BillingStatus = {
   plan: string
@@ -24,7 +28,7 @@ const PRODUCT_NAMES: Record<string, string> = {
   pro_yearly: 'Pro Yearly',
   ai_credits_25: '25 AI Credits',
   export_4k_single: '4K Export Pass',
-  project_pass_7d: '7-Day Project Pass',
+  project_pass_7d: 'Project Pass',
 }
 
 const PLAN_NAMES: Record<string, string> = { free: 'Free', pro: 'Pro', studio: 'Studio' }
@@ -118,8 +122,9 @@ function takePortalVisit(): boolean {
 }
 
 const PURCHASES: { key: string; label: string }[] = [
-  { key: 'pro_monthly', label: 'Upgrade to Pro' },
-  { key: 'ai_credits_25', label: 'Buy 25 AI credits' },
+  { key: 'pro_monthly', label: `Upgrade to Pro, ${PRICE.pro}/month` },
+  { key: 'project_pass_7d', label: `Project Pass, ${PRICE.projectPass}` },
+  { key: 'ai_credits_25', label: `25 AI credits, ${PRICE.credits}` },
 ]
 
 // ── Component ─────────────────────────────────────────────────
@@ -194,12 +199,18 @@ export function AccountBilling() {
     }
   }
 
+  useEffect(() => onReturnToPage(() => {
+    setBusy(false)
+    setBuying(null)
+    setAnnouncement('')
+  }), [])
+
   async function buy(productKey: string, label: string) {
     setBuying(productKey)
     setError('')
     setAnnouncement(`Opening checkout for ${label}…`)
     try {
-      await startCheckout(productKey)
+      await startCheckout(productKey, 'billing')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'We couldn’t start checkout.')
       setCanRetry(false)
@@ -215,7 +226,10 @@ export function AccountBilling() {
   // The portal needs an existing Polar customer; without any purchase it would
   // only fail, so it is offered once there is something to manage.
   const hasBillingHistory = (data?.orders.length ?? 0) > 0 || (data?.subscriptions.length ?? 0) > 0
-  const offers = PURCHASES.filter((offer) => !(offer.key === 'pro_monthly' && subscribed))
+  const { offers: onSale, passes, freeExports, unlimitedExports } = useEntitlements()
+  // Pro already covers every export, so a pass would be paying twice.
+  const offers = PURCHASES.filter((offer) => onSale.includes(offer.key)
+    && !(subscribed && (offer.key === 'pro_monthly' || offer.key === 'project_pass_7d')))
 
   return (
     <section className={styles.root} aria-labelledby={titleId} aria-busy={loading || buying !== null}>
@@ -266,6 +280,17 @@ export function AccountBilling() {
                 <span className={styles.creditsValue}>{data.credits.available.toLocaleString()}</span>
                 <span className={styles.muted}>AI credits available</span>
               </p>
+              <p className={styles.credits} style={{ margin: 0 }}>
+                <span className={styles.creditsValue}>{unlimitedExports ? 'Unlimited' : freeExports}</span>
+                <span className={styles.muted}>
+                  {unlimitedExports ? 'clean exports' : `of ${FREE_CLEAN_EXPORTS_PER_MONTH} free clean exports left this month`}
+                </span>
+              </p>
+              {passes.map((pass) => (
+                <p key={pass.availableUntil} className={styles.caption}>
+                  Project Pass {pass.artworkId ? 'in use' : 'ready for your next artwork'}, until <DateText iso={pass.availableUntil} />.
+                </p>
+              ))}
               {reserved > 0 && (
                 <p className={styles.caption}>
                   {reserved} {reserved === 1 ? 'credit is' : 'credits are'} held for a generation in progress.
@@ -347,7 +372,9 @@ export function AccountBilling() {
               ))}
             </div>
             <p className={styles.caption}>
-              {subscribed ? 'Credit packs never expire.' : 'Pro includes 300 AI credits every month. Credit packs never expire.'}
+              {subscribed
+                ? 'Credit packs never expire.'
+                : `Pro: unlimited clean exports and 300 AI credits a month. Project Pass: unlimited clean exports of one artwork for ${PROJECT_PASS_DAYS} days. Credit packs never expire.`}
               {' '}Payment is handled securely by Polar.
             </p>
           </div>
@@ -380,7 +407,7 @@ export function AccountBilling() {
 }
 
 /** Bounded polling; the return URL cannot grant access or assert a successful payment. */
-export function CheckoutFeedback() {
+export function CheckoutFeedback({ onOpenExport }: { onOpenExport: () => void }) {
   const [message, setMessage] = useState('')
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -399,7 +426,15 @@ export function CheckoutFeedback() {
         const status: BillingStatus = await response.json()
         if (controller.signal.aborted) return
         if (status.checkout?.status === 'succeeded') {
-          setMessage('Payment recorded. Your credits and plan are in Account → Billing.')
+          refreshEntitlements()
+          // A reload would otherwise check, and count, the same purchase again.
+          window.history.replaceState(null, '', window.location.pathname)
+          const purchase = takeCheckout()
+          if (purchase) trackPurchaseCompleted(purchase)
+          setMessage(purchase?.productKey === 'project_pass_7d'
+            ? 'Payment received. Your next export ties the Project Pass to that artwork.'
+            : 'Payment received. Your plan and credits are in Account → Billing.')
+          if (purchase?.source === 'export') onOpenExport()
           return
         }
         if (['unknown', 'failed', 'expired'].includes(status.checkout?.status ?? 'unknown')) {
@@ -414,7 +449,7 @@ export function CheckoutFeedback() {
     }
     void check()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [])
+  }, [onOpenExport])
   if (!message) return null
   return (
     <div className={styles.toast} role="status" aria-live="polite" aria-atomic="true">

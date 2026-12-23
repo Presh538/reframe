@@ -1,5 +1,6 @@
 // Content for animated-svg-logo, shared by the page and its social image.
 import type { LandingConfig } from '@/components/seo/Landing'
+import { IS_IT_FREE } from '@/lib/seo/offer-copy'
 
 export const config: LandingConfig = {
   path: '/animated-svg-logo',
@@ -22,17 +23,17 @@ export const config: LandingConfig = {
   whyHeading: 'Why animate your logo as an SVG?',
   whyParagraphs: [
     'A logo is usually already an SVG, which makes it the ideal thing to animate: the paths, groups and shapes your designer drew are exactly what the animation moves. Nothing is traced, redrawn or rasterised first, so the result stays true to the original artwork.',
-    'The traditional route is After Effects plus the Bodymovin plugin — paid software and a workflow built for motion designers, not for someone who just wants their logo to move on a landing page. Reframe runs in the browser, needs no account, and exports the formats you actually ship: GIF, WebM and Lottie JSON.',
+    'The traditional route is After Effects plus the Bodymovin plugin — paid software and a workflow built for motion designers, not for someone who just wants their logo to move on a landing page. Reframe runs in the browser and exports the formats you actually ship: animated SVG, Lottie JSON, GIF and WebM.',
   ],
   faqs: [
     ['How do I make an animated logo from an SVG?', 'Upload your SVG logo to Reframe, describe the motion in plain English or pick a preset, adjust the timing, then export to GIF, WebM, or Lottie JSON.'],
     ['Can I export a logo animation with a transparent background?', 'Yes. GIF export supports a transparent background, so the animation sits on any colour in a slide, email or page.'],
     ['Do I need After Effects to animate a logo?', 'No. Reframe animates and exports entirely in the browser — no After Effects, no Bodymovin plugin, no install.'],
     ['Can I use the animated logo commercially?', 'Yes. You keep all rights to the SVGs you upload and the animations you create, so you can use them in commercial work, client projects and products you sell, as long as you have the rights to the original SVG. Reframe doesn’t claim ownership or ask for credit. That covers client logos, brand sites and ads.'],
-    ['Is it free to animate my logo?', 'Yes, and no account is required. GIF and WebM exports carry a small Reframe watermark on the free tier. One AI credit removes it from an export, and Pro removes it from every export. Lottie exports are never watermarked.'],
+    ['Is it free to animate my logo?', IS_IT_FREE],
   ],
   finalHeading: 'Animate your logo',
-  finalSubhead: 'Upload an SVG, describe the motion, export in seconds — free, in your browser.',
+  finalSubhead: 'Upload an SVG, describe the motion, export in seconds, in your browser.',
   breadcrumbName: 'Animated SVG logo',
   howToName: 'How to make an animated SVG logo',
   howToDescription: 'Animate an SVG logo in the browser and export it as GIF, WebM, or Lottie JSON.',

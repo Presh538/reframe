@@ -6,11 +6,12 @@
  * clean, self-contained CSS file.
  */
 
+import { animatedElements } from '@/lib/svg/animate'
 import type { Preset } from '@/types'
 
 export function exportCss(svgEl: SVGSVGElement, preset: Preset): string {
   const styleEl = svgEl.querySelector<SVGStyleElement>('style[data-rf]')
-  const animatedEls = [...svgEl.querySelectorAll<SVGElement>('[data-rf-anim]')]
+  const animatedEls = animatedElements(svgEl)
 
   if (!styleEl || animatedEls.length === 0) {
     throw new Error('No animation found. Apply a preset before exporting.')

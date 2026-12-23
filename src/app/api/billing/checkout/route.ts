@@ -3,8 +3,9 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { AuthenticationRequiredError, requireCurrentAppUser } from '@/lib/auth/current-user'
 import { getCatalogProduct, ProductKeySchema } from '@/lib/billing/catalog'
-import { prepareCheckoutIntent } from '@/lib/billing/checkout-intent'
+import { prepareCheckoutIntent, resolveOpenCheckout } from '@/lib/billing/checkout-intent'
 import { getPolarClient } from '@/lib/billing/polar'
+import { reconcileUserSubscriptions } from '@/lib/billing/provider-reconciliation'
 import { getDatabase } from '@/lib/db/client'
 import { billingProducts, checkoutIntents } from '@/lib/db/schema'
 import { returnOriginFor } from '@/lib/app-origin'
@@ -23,6 +24,16 @@ function response(body: Record<string, unknown>, status: number) {
     status,
     headers: { 'Cache-Control': 'private, no-store, max-age=0' },
   })
+}
+
+/** Null when Polar no longer has it. Any other failure is thrown. */
+async function getProviderCheckout(id: string) {
+  try {
+    return await getPolarClient().checkouts.get({ id }, { timeoutMs: 10_000 })
+  } catch (error) {
+    if (error && typeof error === 'object' && 'statusCode' in error && error.statusCode === 404) return null
+    throw error
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -71,7 +82,26 @@ export async function POST(request: NextRequest) {
     },
   })
 
-  const prepared = await prepareCheckoutIntent(user.id, product.productKey, parsed.data.idempotencyKey)
+  let prepared = await prepareCheckoutIntent(user.id, product.productKey, parsed.data.idempotencyKey)
+  if (prepared.open) {
+    try {
+      const earlier = await resolveOpenCheckout(prepared.open, product.productKey, {
+        getCheckout: getProviderCheckout,
+        syncSubscriptions: reconcileUserSubscriptions,
+      })
+      if (earlier.action === 'reuse') return response({ checkoutUrl: earlier.url }, 200)
+      if (earlier.action === 'refuse') return response({ error: earlier.message }, 409)
+    } catch (error) {
+      console.error('[billing-checkout] earlier checkout could not be read', {
+        intentId: prepared.open.id,
+        error: error instanceof Error ? error.name : 'unknown',
+      })
+      return response({ error: 'Checkout temporarily unavailable' }, 503)
+    }
+    prepared = await prepareCheckoutIntent(user.id, product.productKey, parsed.data.idempotencyKey)
+    // Another tab got there first.
+    if (prepared.open) return response({ error: 'Checkout is already opening. Try again in a minute.' }, 409)
+  }
   if (prepared.error) return response({ error: prepared.error }, 409)
   const createdIntent = prepared.createdIntent
 

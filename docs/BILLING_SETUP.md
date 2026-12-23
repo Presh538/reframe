@@ -88,13 +88,15 @@ closed without it rather than running unmetered.
 ## 4. Polar — sandbox first
 
 1. Create an organization at [sandbox.polar.sh](https://sandbox.polar.sh).
-2. Create five products. Names and prices are yours to choose; only the IDs
-   matter here.
+2. Create the products you want to sell. The app shows prices from
+   `src/lib/billing/offer.ts`, so the Polar price must match: Project Pass $9
+   one-time, Pro Monthly $12, 25 AI Credits $2.99 one-time. The upgrade dialog
+   hides any product whose variable is not set.
 
 | Product | Type | Env var |
 |---|---|---|
 | 4K Export Pass | one-time | `POLAR_PRODUCT_EXPORT_4K_SINGLE` |
-| 7-Day Project Pass | one-time | `POLAR_PRODUCT_PROJECT_PASS_7D` |
+| Project Pass (lasts 30 days; the key says 7d for historical reasons) | one-time | `POLAR_PRODUCT_PROJECT_PASS_7D` |
 | 25 AI Credits | one-time | `POLAR_PRODUCT_AI_CREDITS_25` |
 | Pro Monthly | recurring | `POLAR_PRODUCT_PRO_MONTHLY` |
 | Pro Yearly | recurring | `POLAR_PRODUCT_PRO_YEARLY` |
@@ -151,4 +153,9 @@ Add every variable from `.env.example` to the project. Note:
    change again.
 7. Sign out, run 3 AI prompts as a guest, then a 4th → `402`.
 8. Clear cookies and retry → still blocked by the network allowance.
-9. Cancel a sandbox subscription → `subscription.revoked` → plan returns to `free`.
+9. As a free account, export three times → clean each time. The fourth GIF is
+   watermarked and Lottie is refused.
+10. Buy a Project Pass in sandbox from the export dialog → you return to the same
+    artwork with the dialog open, and its exports are clean. A different file is not
+    covered.
+11. Cancel a sandbox subscription → `subscription.revoked` → plan returns to `free`.

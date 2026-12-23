@@ -104,7 +104,7 @@ export const iconPresets: Preset[] = [
 
         const delay = p.delay + i * 0.12
         const kf = p.direction === 'out' ? 'rf-path-out' : 'rf-path-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },
@@ -201,7 +201,7 @@ export const iconPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.07
         const kf = p.direction === 'out' ? 'rf-flip-out' : 'rf-flip-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },
@@ -257,7 +257,7 @@ export const iconPresets: Preset[] = [
         e.style.transformOrigin = 'center'
         const delay = p.delay + i * 0.07
         const kf = p.direction === 'out' ? 'rf-cpop-out' : 'rf-cpop-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },

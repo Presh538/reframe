@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { FeatureKey } from '@/lib/billing/entitlements'
+import type { ProjectPass } from '@/lib/billing/export-rules'
 
 /**
  * Client-side view of what the current account may do, and what it has left.
@@ -25,6 +26,14 @@ export type Entitlements = {
   isPro: boolean
   /** Spendable AI credits, or null when signed out. */
   credits: number | null
+  /** Free clean exports left this month; 0 when signed out. */
+  freeExports: number
+  /** Project Passes still running. */
+  passes: ProjectPass[]
+  /** Exports are clean and uncounted: Pro, or a deployment with no database. */
+  unlimitedExports: boolean
+  /** Product keys that can be bought on this deployment. */
+  offers: string[]
   has: (feature: FeatureKey) => boolean
 }
 
@@ -33,9 +42,16 @@ type AccessResponse = {
   plan?: string
   features?: Record<string, boolean>
   credits?: { available?: number; reserved?: number } | null
+  exports?: { freeRemaining?: number; passes?: ProjectPass[] } | null
+  metered?: boolean
+  offers?: string[]
 }
 
 const FREE: AccessResponse = { authenticated: false, plan: 'guest', features: {}, credits: null }
+
+// Shared so consumers see one stable reference rather than a new array per render.
+const NO_PASSES: ProjectPass[] = []
+const NO_OFFERS: string[] = []
 
 const UNPAID_PLANS = new Set(['guest', 'free'])
 
@@ -96,6 +112,10 @@ export function useEntitlements(): Entitlements {
     plan,
     isPro: Boolean(state?.authenticated) && !UNPAID_PLANS.has(plan),
     credits: state?.credits ? (state.credits.available ?? 0) : null,
+    freeExports: state?.exports?.freeRemaining ?? 0,
+    passes: state?.exports?.passes ?? NO_PASSES,
+    unlimitedExports: state?.metered === false || features['export.watermark_free'] === true,
+    offers: state?.offers ?? NO_OFFERS,
     has: (feature) => features[feature] === true,
   }
 }

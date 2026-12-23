@@ -11,7 +11,7 @@
  * or webm with no codec hint.
  */
 
-import { stepToTime, restorePlayback, computeSequenceDuration } from '@/lib/svg/animate'
+import { stepToTime, restorePlayback, computeCycleDuration } from '@/lib/svg/animate'
 
 // ── Config ─────────────────────────────────────────────────────
 
@@ -64,7 +64,7 @@ export async function exportWebm(opts: WebmExportOptions): Promise<Blob> {
   // Bitrate scales with quality: 8 Mbps at 100 % down to ~0.8 Mbps at 10 %.
   const bitrate = Math.max(500_000, Math.round(8_000_000 * qFraction))
 
-  const animDuration = computeSequenceDuration(svgEl) / 1000
+  const animDuration = computeCycleDuration(svgEl) / 1000
   const duration     = Math.min(animDuration, MAX_DURATION)
   const frameCount   = Math.round(duration * fpsToUse)
 

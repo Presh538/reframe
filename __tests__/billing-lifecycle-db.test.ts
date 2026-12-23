@@ -13,9 +13,9 @@ import * as schema from '@/lib/db/schema'
 import { fulfillPaidOrder, refundOrder, recordOrderMirror, syncSubscription, grantSubscriptionPeriodCredits, type SubscriptionState } from '@/lib/billing/fulfillment'
 import { getAccountAccess } from '@/lib/billing/entitlements'
 import { grantCredits, releaseAiCredit, reserveAiCredit } from '@/lib/billing/credits'
-import { beginExport, refundExport, settleExport } from '@/lib/billing/export-metering'
+import { beginExport, getExportAllowance, refundExport, settleExport } from '@/lib/billing/export-metering'
 import { getCreditBalance } from '@/lib/billing/balance'
-import { prepareCheckoutIntent } from '@/lib/billing/checkout-intent'
+import { prepareCheckoutIntent, resolveOpenCheckout } from '@/lib/billing/checkout-intent'
 
 jest.setTimeout(30000)
 const client = new PGlite()
@@ -239,7 +239,73 @@ it('prevents duplicate subscription checkout intents and idempotency-key product
   expect(first.createdIntent).toBeDefined()
   expect((await prepareCheckoutIntent(userId, 'pro_monthly', key)).existing?.id).toBe(first.createdIntent?.id)
   expect((await prepareCheckoutIntent(userId, 'pro_yearly', key)).error).toBeDefined()
-  expect((await prepareCheckoutIntent(userId, 'pro_yearly', randomUUID())).error).toBeDefined()
+  const second = await prepareCheckoutIntent(userId, 'pro_yearly', randomUUID())
+  expect(second.createdIntent).toBeUndefined()
+  expect(second.open?.id).toBe(first.createdIntent?.id)
+})
+
+describe('going back from a Pro checkout and opening it again', () => {
+  const HOUR = 3600000
+  async function leaveOpen({ ageMs = 0, checkoutId = 'pro-checkout' as string | null } = {}) {
+    await db.insert(schema.checkoutIntents).values({ userId, productKey: 'pro_monthly', providerCheckoutId: checkoutId,
+      status: checkoutId ? 'open' : 'pending', idempotencyKey: randomUUID(), createdAt: new Date(Date.now() - ageMs) })
+    return (await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).open!
+  }
+  const polar = (status: string | null, { expiresInMs = HOUR, sync = async () => {} }: { expiresInMs?: number; sync?: () => Promise<unknown> } = {}) => ({
+    getCheckout: async () => status === null ? null
+      : { status, url: 'https://polar.sh/checkout/pro', expiresAt: new Date(Date.now() + expiresInMs) },
+    syncSubscriptions: sync,
+  })
+  const canStartNew = async () => !!(await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).createdIntent
+  const statuses = async () => (await db.select().from(schema.checkoutIntents)).map(row => row.status)
+
+  it('sends them back to the same checkout while it can still be paid', async () => {
+    expect(await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar('open')))
+      .toEqual({ action: 'reuse', url: 'https://polar.sh/checkout/pro' })
+    expect(await statuses()).toEqual(['open'])
+  })
+  it.each([['expired', HOUR], ['failed', HOUR], ['open', -HOUR], [null, HOUR]])(
+    'starts a new one when Polar says %s', async (status, expiresInMs) => {
+      expect((await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar(status, { expiresInMs }))).action).toBe('retry')
+      expect(await statuses()).toEqual(['expired'])
+      expect(await canStartNew()).toBe(true)
+    })
+  it('does not offer a second checkout while a payment is processing or for another plan', async () => {
+    const open = await leaveOpen()
+    expect((await resolveOpenCheckout(open, 'pro_monthly', polar('confirmed'))).action).toBe('refuse')
+    expect((await resolveOpenCheckout(open, 'pro_monthly', polar('something-new'))).action).toBe('refuse')
+    expect((await resolveOpenCheckout(open, 'pro_yearly', polar('open'))).action).toBe('refuse')
+    expect(await canStartNew()).toBe(false)
+  })
+  it('recovers a missed payment instead of selling a second subscription', async () => {
+    const result = await resolveOpenCheckout(await leaveOpen(), 'pro_monthly',
+      polar('succeeded', { sync: () => syncSubscription(state()) }))
+    expect(result.action).toBe('retry')
+    expect((await prepareCheckoutIntent(userId, 'pro_monthly', randomUUID())).error).toContain('already have a subscription')
+  })
+  it('waits when a fresh payment has no subscription yet, but not forever', async () => {
+    const fresh = await leaveOpen()
+    expect((await resolveOpenCheckout(fresh, 'pro_monthly', polar('succeeded'))).action).toBe('refuse')
+    expect(await canStartNew()).toBe(false)
+    await client.exec('DELETE FROM checkout_intent')
+    expect((await resolveOpenCheckout(await leaveOpen({ ageMs: 72 * HOUR }), 'pro_monthly', polar('succeeded'))).action).toBe('retry')
+    expect(await canStartNew()).toBe(true)
+  })
+  it('is not fooled by an old subscription when a fresh payment is still arriving', async () => {
+    await syncSubscription(state({ status: 'canceled', currentPeriodEnd: new Date(Date.now() - HOUR), endedAt: new Date(Date.now() - HOUR) }))
+    expect((await resolveOpenCheckout(await leaveOpen(), 'pro_monthly', polar('succeeded'))).action).toBe('refuse')
+  })
+  it('changes nothing when Polar cannot be reached', async () => {
+    const down = { ...polar('open'), getCheckout: async () => { throw new Error('offline') } }
+    await expect(resolveOpenCheckout(await leaveOpen(), 'pro_monthly', down)).rejects.toThrow('offline')
+    expect(await statuses()).toEqual(['open'])
+  })
+  it('clears a checkout that never finished being created', async () => {
+    expect((await resolveOpenCheckout(await leaveOpen({ checkoutId: null }), 'pro_monthly', polar('open'))).action).toBe('refuse')
+    await client.exec('DELETE FROM checkout_intent')
+    expect((await resolveOpenCheckout(await leaveOpen({ checkoutId: null, ageMs: HOUR }), 'pro_monthly', polar('open'))).action).toBe('retry')
+    expect(await canStartNew()).toBe(true)
+  })
 })
 it('directs existing subscribers to billing management instead of charging for another subscription', async () => {
   await fulfillPaidOrder(order())
@@ -268,49 +334,114 @@ it('partial refunds withheld during an in-flight reservation are recovered when 
   expect(await getCreditBalance(userId)).toEqual({ available: 13, reserved: 0 })
 })
 
-// ── Export watermark metering ──────────────────────────────────
-it('gives a Pro account a clean export without charging a credit', async () => {
+// ── Export metering ────────────────────────────────────────────
+const LOGO = 'src1:logo'
+const begin = (format = 'gif', artworkId: string | null = LOGO, key = randomUUID()) =>
+  beginExport(userId, { idempotencyKey: key, format, artworkId })
+/** An export that produced its file. */
+async function exportOnce(format = 'gif', artworkId: string | null = LOGO) {
+  const meter = await begin(format, artworkId)
+  if (meter.operationId) await settleExport(userId, meter.operationId)
+  return meter
+}
+async function buyPass() {
+  const paid = await pack()
+  await client.exec("UPDATE checkout_intent SET product_key='project_pass_7d'")
+  const project = { ...paid, productId: 'project-product', metadata: { ...paid.metadata, product_key: 'project_pass_7d' } }
+  await fulfillPaidOrder(project)
+  return project
+}
+
+it('gives a Pro account clean exports without counting them', async () => {
   await fulfillPaidOrder(order())
-  const before = await available()
-  const meter = await beginExport(userId, randomUUID())
-  expect(meter).toEqual({ watermark: false, operationId: null })
-  expect(await available()).toBe(before)
+  for (let i = 0; i < 5; i++) {
+    expect(await begin('lottie')).toMatchObject({ allowed: true, watermark: false, via: 'pro', operationId: null })
+  }
+  expect(await available()).toBe(300)
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(3)
 })
-it('charges one credit for a clean export when there is no subscription', async () => {
+it('gives a free account three clean exports in any format, then the watermark or a stop', async () => {
+  expect(await exportOnce('gif')).toMatchObject({ watermark: false, via: 'free', freeRemaining: 2 })
+  expect(await exportOnce('lottie')).toMatchObject({ allowed: true, freeRemaining: 1 })
+  expect(await exportOnce('svg')).toMatchObject({ allowed: true, freeRemaining: 0 })
+  expect(await begin('webm')).toMatchObject({ allowed: true, watermark: true, reason: 'limit' })
+  expect(await begin('svg')).toMatchObject({ allowed: false, watermark: false, reason: 'limit' })
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(0)
+})
+it('lets a signed-out visitor export with the watermark but not vector files', async () => {
+  const input = { idempotencyKey: randomUUID(), artworkId: LOGO }
+  expect(await beginExport(null, { ...input, format: 'gif' })).toMatchObject({ allowed: true, watermark: true, reason: 'sign_in' })
+  expect(await beginExport(null, { ...input, format: 'lottie' })).toMatchObject({ allowed: false, reason: 'sign_in' })
+})
+it('starts the free allowance again each calendar month', async () => {
+  for (let i = 0; i < 3; i++) await exportOnce()
+  await client.exec("UPDATE usage_operation SET reserved_at = date_trunc('month', now() at time zone 'utc') at time zone 'utc' - interval '1 second'")
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(3)
+  expect(await begin()).toMatchObject({ via: 'free' })
+})
+it('leaves AI credits alone, whichever way an export ends', async () => {
   await fulfillPaidOrder(await pack())
-  expect(await available()).toBe(25)
-  const meter = await beginExport(userId, randomUUID())
-  expect(meter.watermark).toBe(false)
-  expect(meter.operationId).not.toBeNull()
-  expect(await available()).toBe(24)
-  await settleExport(userId, meter.operationId!)
-  expect(await available()).toBe(24)
+  await exportOnce()
+  const failed = await begin()
+  await refundExport(userId, failed.operationId!, 'export_failed')
+  expect(await getCreditBalance(userId)).toEqual({ available: 25, reserved: 0 })
 })
-it('watermarks the export rather than failing when there is nothing to charge', async () => {
-  const meter = await beginExport(userId, randomUUID())
-  expect(meter).toEqual({ watermark: true, operationId: null })
-})
-it('returns the credit when the export fails', async () => {
-  await fulfillPaidOrder(await pack())
-  const meter = await beginExport(userId, randomUUID())
-  expect(await available()).toBe(24)
+it('gives the free export back when the file was never produced', async () => {
+  const meter = await begin()
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(2)
   await refundExport(userId, meter.operationId!, 'export_failed')
-  expect(await available()).toBe(25)
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(3)
+})
+it('does not let an abandoned export hold its place, and sweeps it cleanly', async () => {
+  const meter = await begin()
+  await client.exec("UPDATE usage_operation SET reserved_at = now() - interval '6 minutes'")
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(3)
+  await releaseAiCredit(meter.operationId!, 'stale_reservation')
+  expect(await getCreditBalance(userId)).toEqual({ available: 0, reserved: 0 })
+})
+it('does not count exports that were paid for with a credit before the allowance existed', async () => {
+  await fulfillPaidOrder(await pack())
+  const old = await reserveAiCredit({ userId, idempotencyKey: 'old-export' })
+  await client.query("UPDATE usage_operation SET operation_type='export_watermark_free' WHERE id=$1", [old.operationId])
+  await settleExport(userId, old.operationId)
+  expect(await getCreditBalance(userId)).toEqual({ available: 24, reserved: 0 })
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(3)
 })
 it('ignores a settle or refund for another account\'s operation', async () => {
-  await fulfillPaidOrder(await pack())
-  const meter = await beginExport(userId, randomUUID())
+  const meter = await begin()
   const stranger = randomUUID()
   await db.insert(schema.appUsers).values({ id: stranger, clerkUserId: stranger })
   await refundExport(stranger, meter.operationId!, 'export_failed')
-  // The credit stays reserved: a stranger cannot hand back what is not theirs.
-  expect(await available()).toBe(24)
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(2)
 })
-it('never charges twice for one export, however often it is retried', async () => {
-  await fulfillPaidOrder(await pack())
+it('counts one export once, however often it is retried', async () => {
   const key = randomUUID()
-  await beginExport(userId, key)
-  await beginExport(userId, key)
-  await beginExport(userId, key)
-  expect(await available()).toBe(24)
+  const first = await begin('gif', LOGO, key)
+  expect((await begin('gif', LOGO, key)).operationId).toBe(first.operationId)
+  expect((await getExportAllowance(userId)).freeRemaining).toBe(2)
+})
+it('ties a Project Pass to the first artwork and covers only that one', async () => {
+  await buyPass()
+  for (let i = 0; i < 5; i++) expect(await exportOnce('lottie')).toMatchObject({ via: 'pass', operationId: null })
+  // A corrected file under the same name, and the same file renamed.
+  expect(await begin('svg', 'src2:logo')).toMatchObject({ via: 'pass' })
+  expect(await begin('svg', 'src1:renamed')).toMatchObject({ via: 'pass' })
+  // Another project falls through to the free allowance.
+  expect(await begin('svg', 'src9:other')).toMatchObject({ via: 'free' })
+  expect((await db.select().from(schema.exportPasses))[0]).toMatchObject({ status: 'bound', sourceFingerprint: LOGO })
+})
+it('runs a Project Pass for 30 days and then stops', async () => {
+  await buyPass()
+  await exportOnce()
+  const [pass] = await db.select().from(schema.exportPasses)
+  expect(Math.round((pass.availableUntil!.getTime() - Date.now()) / 86400000)).toBe(30)
+  await client.exec("UPDATE export_pass SET available_until = now() - interval '1 second'")
+  expect(await begin()).toMatchObject({ via: 'free' })
+  expect((await getExportAllowance(userId)).passes).toEqual([])
+})
+it('stops covering exports once a Project Pass is refunded', async () => {
+  const project = await buyPass()
+  await exportOnce()
+  await refundOrder({ ...project, refundedAmount: 500 })
+  expect(await begin()).toMatchObject({ via: 'free' })
 })

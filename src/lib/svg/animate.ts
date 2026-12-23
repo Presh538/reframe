@@ -160,6 +160,15 @@ export function injectKeyframes(svgEl: SVGSVGElement, css: string): void {
 // ── Element animation ─────────────────────────────────────────
 
 /**
+ * Every animated element, including the drawing itself: some presets move the
+ * root, which querySelectorAll on the root does not return.
+ */
+export function animatedElements(svgEl: SVGSVGElement): SVGElement[] {
+  const inside = Array.from(svgEl.querySelectorAll<SVGElement>('[data-rf-anim]'))
+  return svgEl.hasAttribute('data-rf-anim') ? [svgEl, ...inside] : inside
+}
+
+/**
  * Applies a CSS animation string to an element and stores metadata
  * needed for frame-stepping during GIF export.
  */
@@ -191,7 +200,7 @@ export function clearAnimations(svgEl: SVGSVGElement): void {
   // Clear ALL inline styles set by presets — prevents state bleed between preset switches.
   // Each property must be explicitly listed because SVGElement.style has no reset() method
   // and setting style.cssText = '' would wipe Reframe's own layout styles.
-  svgEl.querySelectorAll<SVGElement>('[data-rf-anim]').forEach(el => {
+  animatedElements(svgEl).forEach(el => {
     el.style.animation      = ''
     el.style.strokeDasharray  = ''
     el.style.strokeDashoffset = ''
@@ -281,17 +290,22 @@ export function iterationCount(p: AnimParams): string {
   // JS-managed restart (see scheduleLoop in PreviewStage) plays the sequence
   // as a single CSS pass so all staggered elements restart in sync — no phase drift.
   if (p.loop === 'bounce') return '2'   // forward + backward = one clean bounce cycle
-  if (p.loop === 'loop')   return '1'   // one forward pass; JS restarts after sequence ends
-  // 'once' — 'in-out' needs 2 iterations (forward + reverse) within a single play
+  // 'in-out' needs 2 iterations (forward + reverse) within a single play,
+  // looped or not
   if (p.direction === 'in-out') return '2'
+  // 'loop' is one forward pass too; JS restarts after the sequence ends
   return '1'
 }
 
-export function animationDirection(p: AnimParams): string {
-  // bounce and in-out both use alternate (forward → backward)
-  if (p.loop === 'bounce' || p.direction === 'in-out') return 'alternate'
-  if (p.direction === 'out') return 'reverse'
-  return 'normal'
+/**
+ * Pass `hasOutFrames` when the caller already picked keyframes that play the
+ * exit. Reversing those as well would turn the exit back into an entrance.
+ */
+export function animationDirection(p: AnimParams, hasOutFrames = false): string {
+  const reverse = p.direction === 'out' && !hasOutFrames
+  // bounce and in-out both go one way and come back
+  if (p.loop === 'bounce' || p.direction === 'in-out') return reverse ? 'alternate-reverse' : 'alternate'
+  return reverse ? 'reverse' : 'normal'
 }
 
 // ── Path length ───────────────────────────────────────────────
@@ -334,7 +348,7 @@ export function pathLength(el: SVGElement): number {
  * the state at exactly time t.
  */
 export function stepToTime(svgEl: SVGSVGElement, t: number): void {
-  svgEl.querySelectorAll<SVGElement>('[data-rf-anim]').forEach(el => {
+  animatedElements(svgEl).forEach(el => {
     const origDelay = parseFloat(el.getAttribute('data-rf-delay') ?? '0')
     const effective = t - origDelay
 
@@ -352,7 +366,7 @@ export function stepToTime(svgEl: SVGSVGElement, t: number): void {
  * Restores animations to their natural running state.
  */
 export function restorePlayback(svgEl: SVGSVGElement): void {
-  svgEl.querySelectorAll<SVGElement>('[data-rf-anim]').forEach(el => {
+  animatedElements(svgEl).forEach(el => {
     const origDelay = parseFloat(el.getAttribute('data-rf-delay') ?? '0')
     el.style.animationDelay = `${origDelay}s`
     el.style.animationPlayState = 'running'
@@ -371,7 +385,7 @@ export function restorePlayback(svgEl: SVGSVGElement): void {
 export function computeSequenceDuration(svgEl: SVGSVGElement): number {
   let maxEnd = 0
 
-  svgEl.querySelectorAll<SVGElement>('[data-rf-anim]').forEach(el => {
+  animatedElements(svgEl).forEach(el => {
     const delay = parseFloat(el.getAttribute('data-rf-delay') ?? '0')
     // The animation shorthand is: "name duration timing delay count direction fill"
     // First <number>s value = duration, second = delay (already stored in data-rf-delay).
@@ -382,4 +396,14 @@ export function computeSequenceDuration(svgEl: SVGSVGElement): number {
 
   // Minimum 100 ms to avoid tight spin if something goes wrong
   return Math.max(maxEnd * 1000, 100)
+}
+
+/**
+ * Milliseconds for one complete play, including the return pass of 'bounce'
+ * and 'in-out'. computeSequenceDuration covers the forward pass only.
+ */
+export function computeCycleDuration(svgEl: SVGSVGElement): number {
+  const returns = animatedElements(svgEl)
+    .some(el => el.style.animationIterationCount === '2')
+  return computeSequenceDuration(svgEl) * (returns ? 2 : 1)
 }

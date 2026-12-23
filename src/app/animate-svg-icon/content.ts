@@ -1,12 +1,13 @@
 // Content for animate-svg-icon, shared by the page and its social image.
 import type { LandingConfig } from '@/components/seo/Landing'
+import { IS_IT_FREE } from '@/lib/seo/offer-copy'
 
 export const config: LandingConfig = {
   path: '/animate-svg-icon',
   eyebrow: 'Icon animation',
   title: 'Animate SVG Icons Free in Your Browser | Reframe',
   description:
-    'Animate SVG icons free in your browser. Describe the motion or pick a preset, then export Lottie JSON for your UI or a transparent GIF. No account needed.',
+    'Animate SVG icons free in your browser. Describe the motion or pick a preset, then export Lottie JSON for your UI or a transparent GIF.',
   h1: 'Animate an SVG icon',
   heroSubhead:
     'Give an icon a bit of motion — a draw-on, a fade, a bounce — without a motion designer. Animate it in the browser and export Lottie JSON for your interface or a transparent GIF for anywhere else.',
@@ -28,10 +29,10 @@ export const config: LandingConfig = {
     ['How do I animate an SVG icon?', 'Upload the icon to Reframe, pick a preset or describe the motion in plain English, choose whether groups or individual paths move, then export Lottie JSON or a GIF.'],
     ['Can I animate just one path in the icon?', 'Yes. Target all layers, groups, or paths, so a single stroke can draw while the rest of the icon stays still.'],
     ['What format is best for an animated icon in a UI?', 'Lottie JSON — it is vector-based, small, and plays with standard players on web and mobile. Use a transparent GIF when you need a plain file instead.'],
-    ['Is animating icons free?', 'Yes, and no account is needed. Lottie exports are never watermarked. Free GIF and WebM exports carry a small Reframe watermark, removed by one AI credit per export or by Pro.'],
+    ['Is animating icons free?', IS_IT_FREE],
   ],
   finalHeading: 'Animate your icon',
-  finalSubhead: 'Upload an SVG icon, add motion, export Lottie or GIF — free, in your browser.',
+  finalSubhead: 'Upload an SVG icon, add motion, export Lottie or GIF, in your browser.',
   breadcrumbName: 'Animate SVG icon',
   howToName: 'How to animate an SVG icon',
   howToDescription: 'Animate an SVG icon in the browser and export it as Lottie JSON or a GIF.',

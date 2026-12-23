@@ -11,6 +11,8 @@ import { KeyboardShortcutsOverlay } from '@/components/ui/KeyboardShortcutsOverl
 import { ControlsSidebar } from './ControlsSidebar'
 import { AIPromptBar } from './AIPromptBar'
 import { useToast } from '@/components/ui/Toast'
+import { IS_IT_FREE } from '@/lib/seo/offer-copy'
+import { restoreDraft, saveDraft } from '@/lib/store/draft'
 import { sanitizeSvgClient, normalizeSvgElement, extractLayerInfo } from '@/lib/svg/sanitize'
 import { EditorAnalytics } from '@/components/EditorAnalytics'
 import type { CanvasTheme } from './CanvasThemeToggle'
@@ -56,6 +58,14 @@ export function EditorLayout() {
   useEffect(() => {
     if (svgReady) setIsLibraryOpen(false)
   }, [svgReady])
+
+  // Signing in with Google and paying on Polar both leave the page. Keep the
+  // artwork for the way back. pagehide covers every way out, including those.
+  useEffect(() => {
+    restoreDraft()
+    window.addEventListener('pagehide', saveDraft)
+    return () => window.removeEventListener('pagehide', saveDraft)
+  }, [])
 
   // ── Canvas background theme — session-only. Always starts dark on reload. ──
   const handleCanvasThemeChange = useCallback((theme: CanvasTheme) => {
@@ -417,7 +427,7 @@ function InfoModal({ onClose }: { onClose: () => void }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[
               ['Can I animate SVGs with AI?', 'Yes. Type how you want it to move and Reframe\'s AI picks and applies the right animation — no timeline needed.'],
-              ['Is it free?', 'Animating and exporting are free, with no account needed. GIF and WebM exports carry a small Reframe watermark on the free tier — one AI credit removes it from an export, and Pro removes it from every export plus includes 300 credits a month.'],
+              ['Is it free?', IS_IT_FREE],
               ['What formats can I export?', 'Animated SVG, GIF (with transparent background option), WebM, and Lottie JSON — with adjustable quality and frame rate. CSS export is coming soon.'],
               ['Do I need After Effects or code?', 'No. Everything runs in the browser. Upload, animate, export — done.'],
             ].map(([q, a]) => (

@@ -1,0 +1,45 @@
+/* One line above the export buttons that says what this export will be, and
+   offers the way to a clean one when it will not be. */
+.terms {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px;
+  background: #0e0e0f;
+  font-family: var(--font-geist-sans), sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0.026px;
+  color: #b4b4b8;
+}
+
+.terms strong {
+  font-weight: 500;
+  color: #fff;
+}
+
+.text { margin: 0; }
+
+.action {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  font: inherit;
+  color: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.action:hover { background: rgba(255, 255, 255, 0.16); }
+
+@media (prefers-reduced-motion: reduce) {
+  .action { transition: none; }
+}

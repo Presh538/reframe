@@ -27,7 +27,7 @@
  *     so there is no pink fringe on SVG artwork edges.
  */
 
-import { stepToTime, restorePlayback, computeSequenceDuration } from '@/lib/svg/animate'
+import { stepToTime, restorePlayback, computeCycleDuration } from '@/lib/svg/animate'
 
 // GIFEncoder is the low-level encoder from the gif.js npm package.
 // Required directly from src/ to bypass the package's "browser" field,
@@ -146,7 +146,7 @@ export async function exportGif(opts: GifExportOptions): Promise<Blob> {
   const W = Math.max(1, Math.round(srcW * scale))
   const H = Math.max(1, Math.round(srcH * scale))
 
-  const duration   = computeSequenceDuration(svgEl) / 1000
+  const duration   = computeCycleDuration(svgEl) / 1000
   // Cap at 8 s regardless of fps to prevent runaway file sizes
   const maxFrames  = Math.min(Math.ceil(fpsToUse * 8), 600)
   const frameCount = Math.min(Math.ceil(duration * fpsToUse), maxFrames)

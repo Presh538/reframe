@@ -7,6 +7,7 @@ import { recordAudit } from './audit'
 import { grantCredits } from './credits'
 import { ENTITLING_STATUSES, PLAN_FEATURES, planForProductKey, rebuildAccessSnapshot } from './entitlements'
 import { acceptSubscriptionState, allowanceWindow, refundedCreditTarget } from './lifecycle-policy'
+import { PROJECT_PASS_AI_CREDITS, PROJECT_PASS_DAYS } from './offer'
 import { ALLOWANCE } from './policy'
 import { getDatabase } from '@/lib/db/client'
 import { appUsers, billingCustomers, billingOrders, billingOrderItems, billingProducts, checkoutIntents,
@@ -175,15 +176,15 @@ export async function fulfillPaidOrder(order: Order, observedAt?: Date): Promise
     const local = await mirrorWithin(tx, order, user.id, product.productKey)
     if (['refunded', 'disputed'].includes(local.status)) return user.id
     if (product.productKey === 'ai_credits_25' || product.productKey === 'project_pass_7d') {
-      const expiresAt = product.productKey === 'project_pass_7d' ? new Date(local.createdAt.getTime() + 7 * 86400000) : null
-      if (!expiresAt || expiresAt > new Date()) await grantCredits({ userId: user.id, amount: product.productKey === 'ai_credits_25' ? 25 : 20,
+      const expiresAt = product.productKey === 'project_pass_7d' ? new Date(local.createdAt.getTime() + PROJECT_PASS_DAYS * 86400000) : null
+      if (!expiresAt || expiresAt > new Date()) await grantCredits({ userId: user.id, amount: product.productKey === 'ai_credits_25' ? 25 : PROJECT_PASS_AI_CREDITS,
         grantType: 'purchase', sourceType: 'order', sourceId: order.id,
         idempotencyKey: `polar-order:${order.id}:${product.productKey === 'ai_credits_25' ? 'ai-25' : 'project-ai-20'}`, expiresAt }, tx)
     }
     if (product.productKey === 'export_4k_single' || product.productKey === 'project_pass_7d') {
       await tx.insert(exportPasses).values({ userId: user.id, orderId: local.id,
         passType: product.productKey === 'export_4k_single' ? 'single_4k' : 'project_7d',
-        availableUntil: product.productKey === 'project_pass_7d' ? new Date(local.createdAt.getTime() + 7 * 86400000) : null,
+        availableUntil: product.productKey === 'project_pass_7d' ? new Date(local.createdAt.getTime() + PROJECT_PASS_DAYS * 86400000) : null,
         idempotencyKey: `polar-order:${order.id}:${product.productKey === 'export_4k_single' ? 'single-4k' : 'project-pass'}` }).onConflictDoNothing()
     }
     if (planProduct(product.productKey)) {

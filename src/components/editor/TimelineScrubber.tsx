@@ -15,7 +15,7 @@ import { useRef, useEffect, useCallback, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { useEditorStore } from '@/lib/store/editor'
 import { liveSvgRef } from '@/lib/store/editor'
-import { computeSequenceDuration } from '@/lib/svg/animate'
+import { animatedElements, computeSequenceDuration } from '@/lib/svg/animate'
 
 // Height of the timeline bar in pixels
 const BAR_H = 32
@@ -41,7 +41,7 @@ export function TimelineScrubber() {
     const total = computeSequenceDuration(svg)
     setTotalMs(total)
 
-    const animEls = Array.from(svg.querySelectorAll<SVGElement>('[data-rf-anim]'))
+    const animEls = animatedElements(svg)
     const parsed = animEls.map(el => {
       const delay = parseFloat(el.style.animationDelay || '0') * 1000
       // Read duration from the inline style animation shorthand
@@ -63,7 +63,7 @@ export function TimelineScrubber() {
       if (!svg) { setProgress(0); return }
 
       // Read the currentTime of the first animated element
-      const anims = svg.querySelectorAll<SVGElement>('[data-rf-anim]')
+      const anims = animatedElements(svg)
       if (!anims.length) { setProgress(0); return }
 
       const el = anims[0]

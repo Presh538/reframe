@@ -81,6 +81,8 @@ export interface EditorState {
   svgFileName: string
   /** Parsed layer metadata */
   svgLayers: SvgLayerInfo | null
+  /** Which project this is, for Project Passes. Set on upload; edits keep it. */
+  artworkId: string | null
   /** Active preset id */
   activePresetId: string | null
   /** Schema-validated AI motion plan; mutually exclusive with activePresetId */

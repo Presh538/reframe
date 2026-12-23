@@ -45,6 +45,10 @@ export default function PrivacyPage() {
           An SVG may be sent to our server to be checked for unsafe content before it is shown. It is not stored.
         </li>
         <li>
+          Your current artwork is kept in your browser’s <strong>session storage</strong>, so it is still there after
+          you sign in, pay or reload. It is cleared when you close the tab.
+        </li>
+        <li>
           If you <strong>create a share link</strong>, that animation is stored so the link works, and is deleted
           automatically after <strong>7 days</strong>.
         </li>
@@ -57,7 +61,10 @@ export default function PrivacyPage() {
       <h3>Credits and usage</h3>
       <p>
         If you have an account, we record your AI credit balance and each AI request (time, outcome and the
-        amount of AI processing used) so we can charge credits accurately and return them when a request fails.
+        amount of AI processing used) so we can charge credits accurately and return them when a request fails. We also record the time and outcome of
+        exports that count towards your free monthly allowance. If you use a Project Pass, we store a short fingerprint
+        calculated from your file and its name, so we can recognise the artwork it covers. The file can’t be rebuilt
+        from it.
       </p>
 
       <h3>Analytics and error reports</h3>

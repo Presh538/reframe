@@ -13,12 +13,15 @@ import { DEFAULT_PARAMS } from '@/types'
 import { fragmentSvg } from '@/lib/svg/fragment'
 import { extractLayerInfo, normalizeSvgElement } from '@/lib/svg/sanitize'
 import type { AnimationPlan } from '@/lib/custom-animation/schema'
+import { artworkIdFor } from '@/lib/billing/export-rules'
 
 // ── Actions ───────────────────────────────────────────────────
 
 interface EditorActions {
   /** Store a sanitized SVG source string after successful upload */
   setSvgSource: (source: string, fileName: string, layers: SvgLayerInfo) => void
+  /** Replace the loaded SVG with a regrouped copy of the same artwork */
+  setGroupedSource: (source: string, layers: SvgLayerInfo) => void
   /** Clear the current SVG and reset the editor */
   clearSvg: () => void
   /** Set the active preset */
@@ -58,6 +61,7 @@ const INITIAL_STATE: EditorState = {
   svgSource: null,
   svgFileName: '',
   svgLayers: null,
+  artworkId: null,
   activePresetId: null,
   customAnimationPlan: null,
   params: DEFAULT_PARAMS,
@@ -90,11 +94,22 @@ export const useEditorStore = create<EditorState & EditorActions>()(
           svgSource: source,
           svgFileName: fileName,
           svgLayers: layers,
+          artworkId: artworkIdFor(source, fileName),
           isFragmented: false,
           svgHasGroups: true,
           activePresetId: null,
           customAnimationPlan: null,
         }, false, 'setSvgSource'),
+
+      setGroupedSource: (source, layers) =>
+        set({
+          svgSource: source,
+          svgLayers: layers,
+          isFragmented: false,
+          svgHasGroups: true,
+          activePresetId: null,
+          customAnimationPlan: null,
+        }, false, 'setGroupedSource'),
 
       clearSvg: () =>
         set({ ...INITIAL_STATE }, false, 'clearSvg'),
@@ -172,6 +187,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
         svgSource:     state.svgSource,
         svgFileName:   state.svgFileName,
         svgLayers:     state.svgLayers,
+        artworkId:     state.artworkId,
         activePresetId: state.activePresetId,
         customAnimationPlan: state.customAnimationPlan,
         params:        state.params,
@@ -188,6 +204,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
         past.svgSource === current.svgSource &&
         past.svgFileName === current.svgFileName &&
         past.svgLayers === current.svgLayers &&
+        past.artworkId === current.artworkId &&
         past.activePresetId === current.activePresetId &&
         past.customAnimationPlan === current.customAnimationPlan &&
         past.isFragmented === current.isFragmented &&

@@ -111,7 +111,7 @@ export const uiPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.1
         const kf = p.direction === 'out' ? 'rf-eu-out' : 'rf-eu-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.34,1.56,.64,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.34,1.56,.64,1)`, delay)
       })
     },
   },
@@ -137,7 +137,7 @@ export const uiPresets: Preset[] = [
         e.style.willChange = 'transform, opacity'
         const delay = p.delay + i * 0.1
         const kf = p.direction === 'out' ? 'rf-prog-out' : 'rf-prog-in'
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.4,0,.2,1)`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.4,0,.2,1)`, delay)
       })
     },
   },
@@ -186,7 +186,7 @@ export const uiPresets: Preset[] = [
         e.style.willChange = 'transform, opacity, filter'
         const kf = p.direction === 'out' ? 'rf-fb-r' : 'rf-fb'
         const delay = p.delay + i * 0.07
-        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
+        B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
     },
   },

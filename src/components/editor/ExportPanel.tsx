@@ -5,6 +5,7 @@ import { useEditorStore, selectCanExport } from '@/lib/store/editor'
 import { runExport } from '@/lib/export/runExport'
 import { useToast } from '@/components/ui/Toast'
 import type { ExportFormat } from '@/types'
+import { requestUpgrade } from '@/lib/billing/upgrade-prompt'
 import { beginMeteredExport, exportFeedback, finishMeteredExport } from '@/lib/billing/export-credit-client'
 
 const FORMAT_OPTIONS: { value: ExportFormat; label: string; tier: 'free' | 'pro' }[] = [
@@ -38,9 +39,14 @@ export function ExportPanel() {
   const handleExport = async () => {
     if (!canExport) return
     setExportState({ isRunning: true, progress: 0, error: null })
-    // The server decides the watermark and reserves the credit; the result is
+    // The server decides the watermark and counts the export; the result is
     // settled or handed back once the file is produced.
-    const permit = await beginMeteredExport(format)
+    const permit = await beginMeteredExport(format, useEditorStore.getState().artworkId)
+    if (!permit.allowed) {
+      setExportState({ isRunning: false, progress: 0 })
+      requestUpgrade('export')
+      return
+    }
     let succeeded = true
     await runExport({
       format,

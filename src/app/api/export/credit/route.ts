@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getCurrentAppUser } from '@/lib/auth/current-user'
-import { beginExport, refundExport, settleExport } from '@/lib/billing/export-metering'
+import { beginExport, refundExport, settleExport, UNMETERED_EXPORT } from '@/lib/billing/export-metering'
+import { ARTWORK_ID_PATTERN, EXPORT_FORMATS } from '@/lib/billing/export-rules'
+import { integrationStatus } from '@/lib/env'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -9,16 +11,21 @@ export const dynamic = 'force-dynamic'
 const NO_STORE = { 'Cache-Control': 'private, no-store, max-age=0' }
 
 /**
- * Decides whether an export is watermarked, and meters the credit when it is
- * not. Encoding runs in the browser, so this cannot force the client's hand --
- * but the decision is made here, from the account's real entitlements and
- * balance, rather than from anything the client asserts.
+ * Decides whether an export may go ahead and whether it is watermarked, and
+ * counts it against the free allowance when that is what paid for it. Encoding
+ * runs in the browser, so this cannot force the client's hand -- but the
+ * decision is made here, from the account's real plan, passes and usage, rather
+ * than from anything the client asserts.
  *
- * Reserve, then settle or refund, so an export that fails after the credit was
- * taken hands it back.
+ * Reserve, then settle or refund, so an export that fails gives its place back.
  */
 const BodySchema = z.discriminatedUnion('phase', [
-  z.object({ phase: z.literal('begin'), idempotencyKey: z.string().uuid() }),
+  z.object({
+    phase: z.literal('begin'),
+    idempotencyKey: z.string().uuid(),
+    format: z.enum(EXPORT_FORMATS),
+    artworkId: z.string().regex(ARTWORK_ID_PATTERN).nullable(),
+  }),
   z.object({ phase: z.literal('settle'), operationId: z.string().uuid() }),
   z.object({ phase: z.literal('refund'), operationId: z.string().uuid(), reason: z.string().max(64).optional() }),
 ])
@@ -29,11 +36,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400, headers: NO_STORE })
   }
 
-  const user = await getCurrentAppUser()
   const body = parsed.data
 
+  if (body.phase === 'begin' && !integrationStatus.database()) {
+    return NextResponse.json(UNMETERED_EXPORT, { headers: NO_STORE })
+  }
+
+  const user = await getCurrentAppUser()
+
   if (body.phase === 'begin') {
-    const meter = await beginExport(user?.id ?? null, body.idempotencyKey)
+    const meter = await beginExport(user?.id ?? null, body)
     return NextResponse.json(meter, { headers: NO_STORE })
   }
 
