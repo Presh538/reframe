@@ -111,7 +111,10 @@ export function trackCheckoutStarted(props: {
   capture('checkout_started', props)
 }
 
-/** Fired on return, once our server confirms the payment. */
+/**
+ * Fired on return, once our server confirms the payment. Buyers who never come
+ * back are only in order_paid, which the Polar webhook sends (purchase-analytics.ts).
+ */
 export function trackPurchaseCompleted(props: {
   productKey: string
   source:     string

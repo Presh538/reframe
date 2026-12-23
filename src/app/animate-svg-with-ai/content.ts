@@ -7,7 +7,7 @@ export const config: LandingConfig = {
   eyebrow: 'AI SVG Animator',
   title: 'Animate SVG with AI — Free Online | Reframe',
   description:
-    'Animate any SVG with AI for free. Describe the motion in plain English and Reframe applies it, then export GIF, WebM or Lottie. No timeline, no code.',
+    'Animate any SVG with AI for free. Describe the motion in plain English and Reframe applies it, then export animated SVG, GIF, WebM or Lottie. No code.',
   h1: 'Animate SVG with AI — describe the motion, get the animation',
   heroSubhead:
     'Reframe is a free, browser-based SVG animator powered by AI. Type how you want your logo, icon, or illustration to move — in plain English — and the AI applies a polished animation in seconds. No timelines, no keyframes, no After Effects.',
@@ -15,10 +15,10 @@ export const config: LandingConfig = {
   howHeading: 'How to animate an SVG with AI',
   howSubhead: 'From a static file to an exported animation in four steps.',
   steps: [
-    ['Upload your SVG', 'Drag and drop any SVG file into Reframe, or start from a built-in example. Everything runs locally in your browser.'],
+    ['Upload your SVG', 'Drag and drop any SVG file into Reframe, or start from a built-in example. It’s checked and cleaned for safety, and we don’t keep a copy.'],
     ['Describe the motion in plain English', 'Type a prompt like “fade the icon in and gently bounce the logo.” The AI interprets it and applies the right animation to the right elements — no manual timeline work.'],
     ['Fine-tune speed and easing', 'Nudge timing, easing, delay, and which layers animate. Preview plays live as you adjust.'],
-    ['Export or share', 'Export to GIF (with transparent background), WebM, or Lottie JSON — or copy a shareable preview link.'],
+    ['Export or share', 'Export an animated SVG, a GIF with a transparent background, WebM or Lottie JSON, or copy a shareable preview link.'],
   ],
   whyHeading: 'Why animate SVGs with AI?',
   whyParagraphs: [

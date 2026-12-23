@@ -1,7 +1,7 @@
 import { createHash } from 'crypto'
 import { validatePolarEvent } from '@/lib/billing/polar-webhook'
 import { and, eq, sql } from 'drizzle-orm'
-import { NextResponse, type NextRequest } from 'next/server'
+import { after, NextResponse, type NextRequest } from 'next/server'
 import {
   fulfillPaidOrder,
   grantSubscriptionPeriodCredits,
@@ -11,6 +11,7 @@ import {
   syncSubscription,
   UntrustedBillingEventError,
 } from '@/lib/billing/fulfillment'
+import { trackPaidOrder } from '@/lib/billing/purchase-analytics'
 import { getDatabase } from '@/lib/db/client'
 import { checkoutIntents, webhookEvents } from '@/lib/db/schema'
 import { requireServerEnv } from '@/lib/env'
@@ -125,6 +126,10 @@ export async function POST(request: NextRequest) {
     }
 
     await db.update(webhookEvents).set({ status: 'processed', processedAt: new Date() }).where(eventWhere)
+    if (event.type === 'order.paid' || event.type === 'order.created' || event.type === 'order.updated') {
+      const order = event.data
+      after(() => trackPaidOrder(order))
+    }
     return webhookResponse(200)
   } catch (error) {
     const errorCode = error instanceof UntrustedBillingEventError

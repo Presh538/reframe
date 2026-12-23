@@ -15,7 +15,7 @@
 - Format: standard Lottie JSON, version 5.7.4, one shape layer per animated element.
 - Converted: path, rect, circle, ellipse, polygon, polyline and line shapes, with fill and stroke colours.
 - Motion: opacity, position, scale and rotation, sampled at 30 fps.
-- Not converted yet: stroke drawing, clip wipes, blur/glow filters and colour changes. The motion is kept but the effect is lost, and the export dialog warns before download. Animated SVG export keeps these effects.
+- Not converted yet: stroke drawing, clip wipes, blur/glow filters, colour changes and skew. The motion is kept but the effect is lost. Live text, embedded images, masks and clipping are left out, and gradients become one flat colour. The export dialog lists what a file would lose before download. Animated SVG export keeps all of these.
 - Not supported as input yet: embedded bitmap images (<image>) and SVGs that already contain SMIL animation. Export the artwork as plain vector shapes.
 - Maximum upload size: 50 MB.
 
