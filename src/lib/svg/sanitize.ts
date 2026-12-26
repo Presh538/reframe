@@ -8,6 +8,8 @@
  */
 
 import type { SvgLayerInfo } from '@/types'
+import { renameClashingIds } from './clashing-ids'
+import { expandUses } from './expand-use'
 
 // ── DOMPurify (client-only) ───────────────────────────────────
 
@@ -19,7 +21,11 @@ export async function sanitizeSvgClient(raw: string): Promise<string> {
   // Dynamic import keeps DOMPurify out of the server bundle
   const DOMPurify = (await import('dompurify')).default
 
-  return DOMPurify.sanitize(raw, {
+  // The same test DOMPurify makes.
+  const form = document.createElement('form')
+  const named = renameClashingIds(expandUses(raw), id => id in document || id in form)
+
+  return DOMPurify.sanitize(named, {
     USE_PROFILES: { svg: true, svgFilters: true },
     // Remove elements that have no place in a display SVG
     FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'embed', 'object', 'link'],

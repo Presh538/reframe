@@ -1,0 +1,189 @@
+.page {
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--ui-text);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 clamp(16px, 4vw, 48px);
+  background: var(--bg);
+}
+
+/* White buttons on the grey page, as on the editor's canvas. */
+:global(html[data-theme='light']) .bar,
+:global(html[data-theme='light']) .main {
+  --btn-secondary: #FFFFFF;
+  --btn-secondary-hover: #F7F8F9;
+}
+
+.brand { display: flex; align-items: center; gap: 6px; border-radius: 6px; }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 40px clamp(16px, 4vw, 48px) 96px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 50px;
+  margin-bottom: 20px;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.02em;
+}
+
+.usage {
+  margin: 4px 0 0;
+  color: var(--ui-text-soft);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.textButton:hover { text-decoration-color: currentColor; }
+
+.textButton:focus-visible,
+.empty:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr));
+  gap: 24px 16px;
+  margin: 0;
+  padding: 0;
+}
+
+.skeleton {
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  background: var(--ui-tile);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: min(440px, 56vh);
+  padding: 32px;
+  border: 1.5px dashed color-mix(in srgb, var(--ui-text) 18%, transparent);
+  border-radius: 16px;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.empty:hover { border-color: color-mix(in srgb, var(--ui-text) 38%, transparent); background: var(--ui-hover); }
+
+.emptyPlus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 14px;
+  border-radius: var(--btn-radius);
+  background: var(--accent);
+  color: #fff;
+}
+
+.emptyTitle {
+  margin: 0;
+  color: var(--ui-text);
+  font: 600 16px/22px var(--font-geist-sans), sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.emptyText {
+  max-width: 48ch;
+  margin: 6px 0 0;
+  color: var(--ui-text-soft);
+  font: 400 12px/18px var(--font-geist-sans), sans-serif;
+}
+
+.message { padding: 8px 0; }
+.messageActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+
+.drop {
+  position: fixed;
+  inset: 12px;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 20px;
+  background: var(--ui-backdrop);
+  font-size: 20px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.undo {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 10px 10px 16px;
+  transform: translateX(-50%);
+  border-radius: 25px;
+  background: var(--ui-popover);
+  box-shadow: var(--ui-popover-shadow);
+  font-size: 12px;
+}
+
+.undoText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@keyframes breathe { 50% { opacity: 0.55; } }
+
+.phoneOnly { display: none; color: var(--ui-text-soft); font-size: 14px; line-height: 21px; }
+
+/* The editor does not run on phones, so do not offer to start something there. */
+@media (max-width: 767px) {
+  .page .computerOnly { display: none; }
+  .phoneOnly { display: block; }
+}
+
+@media (max-width: 520px) {
+  .main { padding-top: 24px; }
+  .head { align-items: flex-start; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  .empty { transition: none; }
+}

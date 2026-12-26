@@ -1,3 +1,4 @@
+import { EDITOR_PATH } from '@/lib/routes'
 import { and, eq } from 'drizzle-orm'
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -131,8 +132,8 @@ export async function POST(request: NextRequest) {
       products: [product.providerProductId],
       externalCustomerId: user.id,
       customerIpAddress,
-      successUrl: `${appUrl}/?billing=success&checkout_id={CHECKOUT_ID}`,
-      returnUrl: appUrl,
+      successUrl: `${appUrl}${EDITOR_PATH}?billing=success&checkout_id={CHECKOUT_ID}`,
+      returnUrl: `${appUrl}${EDITOR_PATH}`,
       metadata: {
         checkout_intent_id: createdIntent.id,
         product_key: product.productKey,

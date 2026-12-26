@@ -13,16 +13,18 @@ import 'server-only'
  * Anthropic changes pricing; a stale rate here silently misreports margin
  * rather than failing.
  *
- * Checked 30 September 2026.
+ * Checked 26 December 2026.
  */
 const RATES_PER_MTOK: Record<string, { input: number; output: number }> = {
+  // For prompts up to 100K tokens; ours are a small part of that.
+  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
   'claude-haiku-4-5': { input: 1.0, output: 5.0 },
   'claude-sonnet-5-5': { input: 2.0, output: 10.0 },
   'claude-opus-5-5': { input: 4.0, output: 20.0 },
 }
 
 /** The model the animation route calls. Exported so pricing cannot drift from it. */
-export const AI_ANIMATE_MODEL = 'claude-haiku-4-5'
+export const AI_ANIMATE_MODEL = 'claude-haiku-5-5'
 
 /**
  * Cost of one generation in micros (millionths of a dollar), the unit

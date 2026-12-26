@@ -17,7 +17,7 @@ export const config: LandingConfig = {
   h1: 'Reframe vs Lottie Creator',
   heroSubhead:
     'Lottie Creator from LottieFiles is a browser timeline editor built for Lottie, with AI help and the wider LottieFiles platform behind it. Reframe does one job: turn an SVG you already have into an animation, and export it as Lottie, animated SVG, GIF or WebM.',
-  primaryCta: 'Make a Lottie file free →',
+  primaryCta: 'Make a Lottie file free',
   comparison: {
     heading: 'At a glance',
     competitor: 'Lottie Creator',
@@ -35,11 +35,12 @@ export const config: LandingConfig = {
       ['LottieFiles pricing', 'https://lottiefiles.com/pricing'],
     ],
   },
+  art: { sample: 'sunrise', caption: 'Try “Raise the sun while the dunes drift.”' },
   howHeading: 'How making a Lottie file works in Reframe',
   howSubhead: 'From an SVG to Lottie JSON without a timeline.',
   steps: [
-    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy.'],
-    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI chooses from 35 animation styles, or pick a one-click preset.'],
+    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy unless you’re signed in.'],
+    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI animates the parts you mean, or pick one of 35 ready-made styles.'],
     ['Fine-tune', 'Adjust speed, easing, delay and direction, and choose which elements move.'],
     ['Export Lottie JSON', 'Download a Lottie 5.7.4 file of shape layers, ready for lottie-web, lottie-react or any Lottie player.'],
   ],
@@ -54,7 +55,7 @@ export const config: LandingConfig = {
     ['Is Reframe a free alternative to Lottie Creator?', `Yes, if you’re starting from an SVG rather than a blank timeline. ${IS_IT_FREE}`],
     ['Can I edit an existing Lottie file in Reframe?', 'No. Reframe imports SVG only. To edit an existing Lottie or dotLottie file, use Lottie Creator or another Lottie editor.'],
     ['Does Lottie Creator export animated SVG?', 'Animated SVG isn’t among the export formats LottieFiles lists for Lottie Creator (Lottie JSON, dotLottie, GIF, MP4, MOV and WebM). Reframe exports animated SVG as well as Lottie.'],
-    ['Do both use AI?', 'Yes. Lottie Creator has Motion Copilot, which builds motion from a description. Reframe’s AI prompt applies and tunes one of 35 animation styles to your SVG.'],
+    ['Do both use AI?', 'Yes. Lottie Creator has Motion Copilot, which builds motion from a description. Reframe’s AI prompt builds motion for the parts of your SVG.'],
   ],
   finalHeading: 'Turn your SVG into Lottie',
   finalSubhead: 'Upload it, describe the motion, and export Lottie JSON.',

@@ -15,6 +15,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
+      effective={LEGAL.termsEffective}
       summary="You own what you make. A free account includes 3 clean exports a month. AI credits pay for AI generations and come back if one fails. Subscriptions renew monthly and you can cancel anytime. Payments are handled by Polar."
     >
       <p>

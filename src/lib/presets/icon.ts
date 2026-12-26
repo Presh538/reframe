@@ -102,7 +102,7 @@ export const iconPresets: Preset[] = [
           }
         }
 
-        const delay = p.delay + i * 0.12
+        const delay = p.delay + (i * 0.12) / p.speed
         const kf = p.direction === 'out' ? 'rf-path-out' : 'rf-path-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
@@ -125,7 +125,7 @@ export const iconPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.05
+        const delay = p.delay + (i * 0.05) / p.speed
         B.anim(e, `rf-pop ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(.34,1.56,.64,1)`, delay)
       })
     },
@@ -152,7 +152,7 @@ export const iconPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform'
-        const delay = p.delay + i * 0.06
+        const delay = p.delay + (i * 0.06) / p.speed
         B.anim(e, `rf-tada ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both`, delay)
       })
     },
@@ -176,7 +176,7 @@ export const iconPresets: Preset[] = [
         }
       `)
       B.targets(el, p.scope).forEach((e, i) => {
-        const delay = p.delay + i * 0.08
+        const delay = p.delay + (i * 0.08) / p.speed
         B.anim(e, `rf-bloop ${d} ${delay.toFixed(3)}s infinite ease-in-out`, delay)
       })
     },
@@ -199,7 +199,7 @@ export const iconPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.07
+        const delay = p.delay + (i * 0.07) / p.speed
         const kf = p.direction === 'out' ? 'rf-flip-out' : 'rf-flip-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
@@ -225,7 +225,7 @@ export const iconPresets: Preset[] = [
         }
       `)
       B.targets(el, p.scope).forEach((e, i) => {
-        const delay = p.delay + i * 0.12
+        const delay = p.delay + (i * 0.12) / p.speed
         B.anim(e, `rf-glow ${d} ${delay.toFixed(3)}s infinite ease-in-out`, delay)
       })
     },
@@ -255,7 +255,7 @@ export const iconPresets: Preset[] = [
       `)
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
-        const delay = p.delay + i * 0.07
+        const delay = p.delay + (i * 0.07) / p.speed
         const kf = p.direction === 'out' ? 'rf-cpop-out' : 'rf-cpop-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })

@@ -8,9 +8,12 @@
  */
 
 import { animatedElements } from '@/lib/svg/animate'
-export function generateEmbedHtml(svgEl: SVGSVGElement, presetName: string): string {
+import { addBackground } from '@/lib/svg/artwork'
+
+export function generateEmbedHtml(svgEl: SVGSVGElement, presetName: string, background: string | null = null): string {
   // Clone so we never mutate the live preview element
   const clone = svgEl.cloneNode(true) as SVGSVGElement
+  addBackground(clone, background)
 
   // Pull the @keyframes block Reframe injected via <style data-rf>
   const styleEl = clone.querySelector<SVGStyleElement>('style[data-rf]')

@@ -4,7 +4,10 @@ import { useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { useEditorStore } from '@/lib/store/editor'
 import { SPRING } from '@/lib/motion'
-import { Play, Repeat2, RefreshCw, LogIn, LogOut, ArrowLeftRight, Layers, Box, Spline } from 'lucide-react'
+import {
+  PlayIcon as Play, RepeatIcon as Repeat2, ArrowsClockwiseIcon as RefreshCw, SignInIcon as LogIn, SignOutIcon as LogOut,
+  ArrowsLeftRightIcon as ArrowLeftRight, StackIcon as Layers, CubeIcon as Box, BezierCurveIcon as Spline,
+} from '@phosphor-icons/react/ssr'
 import type { AnimParams } from '@/types'
 
 const f: React.CSSProperties = { fontFamily: 'var(--font-geist-sans), sans-serif' }

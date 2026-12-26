@@ -3,13 +3,15 @@
  * Server-rendered and crawlable, styled to match the SEO landing pages.
  */
 
+import { EDITOR_PATH } from '@/lib/routes'
+import { buttonClass } from '@/components/ui/Button'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { LEGAL } from './legal-config'
 
 const wrap = { maxWidth: 720, margin: '0 auto', padding: '0 24px', boxSizing: 'border-box' as const }
 
-export function LegalPage({ title, summary, children }: { title: string; summary: string; children: ReactNode }) {
+export function LegalPage({ title, effective, summary, children }: { title: string; effective: string; summary: string; children: ReactNode }) {
   return (
     <main className="scrollbar-thin legal" style={{ height: '100dvh', overflowY: 'auto', background: 'var(--bg)', color: 'var(--text)' }}>
       <style>{LEGAL_CSS}</style>
@@ -20,12 +22,12 @@ export function LegalPage({ title, summary, children }: { title: string; summary
           <img src="/logo.svg" alt="" width={26} height={26} style={{ display: 'block' }} />
           <span style={{ fontSize: 16, fontWeight: 600, letterSpacing: 0.2 }}>Reframe</span>
         </Link>
-        <Link href="/" className="legal-cta">Open the animator →</Link>
+        <Link href={EDITOR_PATH} className={buttonClass({ variant: 'primary', className: 'legal-cta' })}>Open the animator</Link>
       </header>
 
       <article style={{ ...wrap, padding: '40px 24px 64px' }}>
         <h1>{title}</h1>
-        <p className="legal-meta">Effective {LEGAL.effectiveDate}</p>
+        <p className="legal-meta">Effective {effective}</p>
         <p className="legal-summary">{summary}</p>
         {children}
       </article>
@@ -54,7 +56,7 @@ const LEGAL_CSS = `
 .legal ul { margin: 0 0 14px; padding-left: 22px; }
 .legal li { margin: 0 0 6px; }
 .legal strong { color: var(--text); font-weight: 600; }
-.legal article a { color: #fb923c; text-decoration: underline; text-underline-offset: 3px; }
+.legal article a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .legal a:focus-visible, .legal .legal-cta:focus-visible { outline-offset: 3px; }
 .legal footer a { color: #a3a3a3; text-decoration: none; }
 .legal footer a:hover { color: var(--text); }
@@ -63,5 +65,5 @@ const LEGAL_CSS = `
 .legal table { width: 100%; border-collapse: collapse; margin: 8px 0 20px; font-size: 14.5px; }
 .legal th, .legal td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--border-strong); color: #d4d4d4; line-height: 1.55; }
 .legal th { color: var(--text); font-weight: 600; font-size: 13px; }
-.legal .legal-cta { font-size: 14px; font-weight: 500; text-decoration: none; color: #fff; background: #B8541A; padding: 9px 18px; border-radius: var(--radius-pill); }
+.legal .legal-cta { text-decoration: none; color: #fff; }
 `

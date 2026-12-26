@@ -1,9 +1,8 @@
 'use client'
 
+import { Button, buttonClass } from '@/components/ui/Button'
 import Link from 'next/link'
 import { useState } from 'react'
-
-const f = { fontFamily: 'var(--font-geist-sans), sans-serif' } as const
 
 /**
  * The way forward from the mobile gate. Most phone visitors arrive from a
@@ -31,30 +30,12 @@ export function MobileGateActions() {
   }
 
   return (
-    <div style={{ marginTop: 34, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18 }}>
-      <button
-        type="button"
-        onClick={sendToSelf}
-        style={{
-          ...f,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          padding: '10px 16px',
-          borderRadius: 40,
-          border: '0.8px solid rgba(255,255,255,0.10)',
-          background: 'rgba(255,255,255,0.08)',
-          color: '#ffffff',
-          fontSize: 14,
-          letterSpacing: 0.028,
-          whiteSpace: 'nowrap',
-          cursor: 'pointer',
-        }}
-      >
-        {state === 'copied' ? 'Link copied — open it on desktop' : 'Send the link to my desktop'}
-      </button>
-      <Link href="/free-svg-animator" style={{ ...f, fontSize: 14, color: '#D06523', textDecoration: 'none' }}>
-        See what it can do →
+    <div style={{ marginTop: 34, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+      <Button variant="primary" onClick={sendToSelf}>
+        {state === 'copied' ? 'Link copied. Open it on your computer' : 'Send the link to my desktop'}
+      </Button>
+      <Link href="/free-svg-animator" className={buttonClass()}>
+        See what it can do
       </Link>
     </div>
   )

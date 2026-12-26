@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/Button'
 import { SignInButton } from '@clerk/nextjs'
 import type { ReactElement } from 'react'
 import { canWatermark, exportOutlook, type ExportOutlook } from '@/lib/billing/export-rules'
@@ -87,7 +88,7 @@ export function ExportTerms({ outlook, format }: { outlook: ExportOutlook | null
           </p>
           {stamped && (
             <SignInToExport>
-              <button type="button" className={styles.action}>Sign in to remove it, free</button>
+              <Button size="sm">Sign in to remove it, free</Button>
             </SignInToExport>
           )}
         </div>
@@ -101,9 +102,9 @@ export function ExportTerms({ outlook, format }: { outlook: ExportOutlook | null
               : <><strong>You’ve used your {FREE_CLEAN_EXPORTS_PER_MONTH} free exports.</strong> New ones on {nextResetLabel()}.</>}
           </p>
           {stamped && (
-            <button type="button" className={styles.action} onClick={() => requestUpgrade('export')}>
+            <Button size="sm" onClick={() => requestUpgrade('export')}>
               Remove it, from {price}
-            </button>
+            </Button>
           )}
         </div>
       )

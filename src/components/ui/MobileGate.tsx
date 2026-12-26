@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { MobileGateActions } from './MobileGateActions'
 
 /**
@@ -22,7 +23,13 @@ export function MobileGate() {
         zIndex: 9999,
         background: '#0e0e0f',
         overflow: 'hidden',
-      }}
+        // This screen is always dark, whichever theme the editor is in.
+        '--btn-secondary': 'rgba(255, 255, 255, 0.08)',
+        '--btn-secondary-hover': 'rgba(255, 255, 255, 0.12)',
+        '--btn-text': '#ffffff',
+        '--btn-font': '14px',
+        '--btn-md': '40px',
+      } as CSSProperties}
     >
       {/* Dot-grid texture */}
       <div

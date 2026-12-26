@@ -89,21 +89,26 @@ export function cycleKeyframes(
     return { ...frame, body: `${frame.body}; opacity: ${restingOpacity}` }
   })
 
+  // A frame can set the pace up to the next one. Playing backwards, that pace
+  // belongs to the frame at the other end.
+  const PACE = /(^|;)\s*animation-timing-function\s*:\s*([^;]+)/
+  const paces = complete.map(frame => frame.body.match(PACE)?.[2].trim() ?? timing.easing)
+  const bare = complete.map(frame => ({ ...frame, body: frame.body.replace(PACE, '') }))
+
   const out: Array<{ at: number; body: string; easing: string }> = []
   for (let pass = 0; pass < timing.iterations; pass++) {
     const backwards = timing.direction === 'reverse'
       || (timing.direction === 'alternate' && pass % 2 === 1)
       || (timing.direction === 'alternate-reverse' && pass % 2 === 0)
     const ordered = backwards
-      ? [...complete].reverse().map(f => ({ ...f, offset: 1 - f.offset }))
-      : complete
-    const easing = backwards ? reverseEasing(timing.easing) : timing.easing
+      ? bare.map((f, i) => ({ ...f, offset: 1 - f.offset, easing: reverseEasing(paces[Math.max(0, i - 1)]) })).reverse()
+      : bare.map((f, i) => ({ ...f, easing: paces[i] }))
     const start = timing.delay + pass * timing.duration
     for (const frame of ordered) {
       const at = Number((((start + frame.offset * timing.duration) / cycle) * 100).toFixed(4))
       // Where one pass meets the next, the later pass owns the frame.
       if (pass > 0 && out.at(-1)?.at === at) out.pop()
-      out.push({ at, body: frame.body, easing })
+      out.push({ at, body: frame.body, easing: frame.easing })
     }
   }
 

@@ -15,8 +15,10 @@
  */
 
 import { stepToTime, restorePlayback, computeSequenceDuration, computeCycleDuration } from '@/lib/svg/animate'
+import { rewind } from '@/lib/svg/playback'
 import type { Preset, AnimParams } from '@/types'
 import { triggerDownload } from './css'
+import type { AnimationPlan } from '@/lib/custom-animation/schema'
 
 /**
  * Presets whose signature effect lives in a property this exporter does not
@@ -387,6 +389,9 @@ const multiply = (m: Matrix, n: Matrix): Matrix => [
 
 const apply = (m: Matrix, [x, y]: Pt): Pt => [m[0]*x + m[2]*y + m[4], m[1]*x + m[3]*y + m[5]]
 
+/** How much larger a matrix makes things, on average. */
+const sizeOf = (m: Matrix) => Math.sqrt(Math.abs(m[0]*m[3] - m[1]*m[2]))
+
 function invert(m: Matrix): Matrix | null {
   const det = m[0]*m[3] - m[1]*m[2]
   if (Math.abs(det) < 1e-12) return null
@@ -428,6 +433,18 @@ export function decompose(m: Matrix, previousRotation = 0): { sx: number; sy: nu
     return { sx, sy, r: mirrored }
   }
   return { sx, sy, r: direct }
+}
+
+/** A matrix as a group's transform. Lottie slants along x after scaling, and turns last. */
+function groupTransform([a, b, c, d, e, f]: Matrix): unknown {
+  const sx = Math.hypot(a, b)
+  const sy = (a*d - b*c) / sx
+  const still = (k: unknown) => ({ a: 0, k })
+  return {
+    ...(identityGroupTransform() as Record<string, unknown>),
+    p: still([e, f]), s: still([sx * 100, sy * 100]), r: still(Math.atan2(b, a) * 180 / Math.PI),
+    sk: still(Math.atan2(a*c + b*d, sx * sy) * -180 / Math.PI),
+  }
 }
 
 /** An element's own static transform. */
@@ -527,7 +544,7 @@ function collectRuns(svgEl: SVGSVGElement, view: Matrix): ShapeRun[] {
 export interface LottieLosses {
   /** Names of the parts that go missing, ready to put in a sentence. */
   missing: string[]
-  /** Gradients are kept, but as one flat colour. */
+  /** Some gradients, such as repeating ones, are kept as one flat colour. */
   flatGradients: boolean
 }
 
@@ -558,8 +575,8 @@ export function findLottieLosses(svgEl: SVGSVGElement): LottieLosses {
     if (SHAPE_TAGS.has(tag)) {
       for (const paint of [cs.fill, cs.stroke]) {
         if (!paint.startsWith('url(')) continue
-        if (gradientColor(svgEl, paint)) flatGradients = true
-        else missing.add('pattern fills')
+        if (!gradientChain(svgEl, paint).length) missing.add('pattern fills')
+        else if (!readGradient(el as SVGElement, paint, IDENTITY)) flatGradients = true
       }
       return
     }
@@ -571,38 +588,158 @@ export function findLottieLosses(svgEl: SVGSVGElement): LottieLosses {
 }
 
 /** The warning shown in the export dialog, or null when nothing is lost. */
-export function describeLottieLosses({ missing, flatGradients }: LottieLosses, presetId: string | null): string | null {
+export function describeLottieLosses({ missing, flatGradients }: LottieLosses, presetId: string | null, plan: AnimationPlan | null = null): string | null {
   const parts = [...missing]
+  const frames = plan?.tracks.flatMap(track => track.keyframes) ?? []
+  if (frames.some(frame => frame.blur)) parts.push('the blur')
+  if (frames.some(frame => frame.draw !== undefined)) parts.push('the outline drawing itself')
   if (presetId !== null && LOTTIE_LOSSY_PRESETS.has(presetId)) parts.push('this preset’s main effect')
   if (!parts.length && !flatGradients) return null
   const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]
   return [
     parts.length ? `Lottie will leave out ${list}.` : null,
-    flatGradients ? 'Gradients become one flat colour in Lottie.' : null,
+    flatGradients ? 'Some gradients become one flat colour in Lottie.' : null,
     'Export animated SVG to keep everything.',
   ].filter(Boolean).join(' ')
 }
 
-/** Lottie needs one flat colour here, so a gradient becomes its average. */
-function gradientColor(svgEl: Element | null, paint: string): RGBA | null {
-  let el = svgEl?.querySelector(`[id="${paint.match(/#([^"')]+)/)?.[1] ?? ''}"]`)
-  for (let hops = 0; el && !el.querySelector('stop') && hops < 5; hops++) {
-    const href = el.getAttribute('href') ?? el.getAttribute('xlink:href')
-    el = href?.startsWith('#') ? svgEl?.querySelector(`[id="${href.slice(1)}"]`) : null
-  }
-  const stops = [...(el?.querySelectorAll('stop') ?? [])].map(stop => {
-    const cs = window.getComputedStyle(stop)
-    const [r, g, b, a] = parseCssColor(cs.stopColor)
-    return [r, g, b, a * (parseFloat(cs.stopOpacity) || 0)]
-  })
-  if (!stops.length) return null
-  return [0, 1, 2, 3].map(i => stops.reduce((sum, stop) => sum + stop[i], 0) / stops.length) as RGBA
+/** A gradient as Lottie can draw it: in the drawing's units, or in ones of its own that `space` leads out of. */
+export interface LottieGradient {
+  radial: boolean
+  start: Pt
+  end: Pt
+  /** Where a radial gradient is brightest: how far out, in percent, and in which direction. */
+  highlight: { length: number; angle: number }
+  stops: { offset: number; color: RGBA }[]
+  /** Set for a radial gradient that is stretched into an ellipse. The shape is then written in these units too. */
+  space: Matrix | null
 }
 
-function paintColor(shape: SVGElement, paint: string): RGBA | null {
+/** The gradient a `url(#…)` paint points at, and the ones it takes its stops and settings from. */
+function gradientChain(svgEl: Element | null, paint: string): Element[] {
+  const chain: Element[] = []
+  let id = paint.match(/#([^"')]+)/)?.[1]
+  while (id && chain.length < 6) {
+    const el: Element | null | undefined = svgEl?.querySelector(`[id="${id}"]`)
+    if (!el || !/^(linear|radial)Gradient$/i.test(el.tagName) || chain.includes(el)) break
+    chain.push(el)
+    const href: string | null = el.getAttribute('href') ?? el.getAttribute('xlink:href')
+    id = href?.startsWith('#') ? href.slice(1) : undefined
+  }
+  return chain
+}
+
+function gradientStops(chain: Element[]): LottieGradient['stops'] {
+  let last = 0
+  return [...(chain.find(el => el.querySelector('stop'))?.querySelectorAll('stop') ?? [])].map(stop => {
+    const cs = window.getComputedStyle(stop)
+    const [r, g, b, a] = parseCssColor(cs.stopColor)
+    const written = stop.getAttribute('offset') ?? '0'
+    const offset = (parseFloat(written) || 0) / (written.trim().endsWith('%') ? 100 : 1)
+    last = Math.min(1, Math.max(last, offset))
+    return { offset: last, color: [r, g, b, a * (parseFloat(cs.stopOpacity) || 0)] }
+  })
+}
+
+/** Places an SVG gradient in the drawing. `matrix` goes from the gradient's units to the drawing's. */
+export function placeGradient(
+  radial: boolean, [x1, y1, x2, y2]: [number, number, number, number], r: number, matrix: Matrix, stops: LottieGradient['stops'],
+): LottieGradient | null {
+  const [a, b, c, d] = matrix
+  const none = { length: 0, angle: 0 }
+  if (!radial) {
+    // Bands of colour stay parallel but may no longer be square to the line, so
+    // the line is redrawn square to them.
+    const start = apply(matrix, [x1, y1])
+    const end = apply(matrix, [x2, y2])
+    const along: Pt = [a * -(y2 - y1) + c * (x2 - x1), b * -(y2 - y1) + d * (x2 - x1)]
+    const size = Math.hypot(...along)
+    if (size < 1e-9) return null
+    const normal: Pt = [along[1] / size, -along[0] / size]
+    const length = (end[0] - start[0]) * normal[0] + (end[1] - start[1]) * normal[1]
+    return { radial, start, end: [start[0] + normal[0] * length, start[1] + normal[1] * length], highlight: none, stops, space: null }
+  }
+  if (!(r > 0) || !invert(matrix)) return null
+  // x1,y1 is the centre and x2,y2 the focus.
+  const round = Math.abs(a * c + b * d) < 1e-4 * (a * a + b * b) && Math.abs((a * a + b * b) - (c * c + d * d)) < 1e-3 * (a * a + b * b)
+  const place = (point: Pt) => round ? apply(matrix, point) : point
+  const start = place([x1, y1])
+  const end = place([x1 + r, y1])
+  const focus = place([x2, y2])
+  const length = Math.hypot(focus[0] - start[0], focus[1] - start[1]) / Math.hypot(end[0] - start[0], end[1] - start[1]) * 100
+  const turn = (point: Pt) => Math.atan2(point[1] - start[1], point[0] - start[0]) * 180 / Math.PI
+  return {
+    radial, start, end, stops, space: round ? null : matrix,
+    highlight: length > 0.1 ? { length: Math.min(99, length), angle: turn(focus) - turn(end) } : none,
+  }
+}
+
+/** A gradient paint, or null when Lottie cannot draw it: a repeating one, or one with nothing to show. */
+function readGradient(shape: SVGElement, paint: string, matrix: Matrix): LottieGradient | null {
+  const chain = gradientChain(shape.ownerSVGElement, paint)
+  if (!chain.length) return null
+  const attribute = (name: string) => chain.find(el => el.hasAttribute(name))?.getAttribute(name) ?? null
+  if ((attribute('spreadMethod') ?? 'pad') !== 'pad') return null
+  const stops = gradientStops(chain)
+  if (stops.length < 2) return null
+
+  const own = attribute('gradientUnits') === 'userSpaceOnUse'
+  const view = shape.ownerSVGElement!.viewBox.baseVal
+  const across = { x: view?.width ?? 0, y: view?.height ?? 0, r: Math.sqrt(((view?.width ?? 0) ** 2 + (view?.height ?? 0) ** 2) / 2) }
+  const read = (name: string, fallback: string, axis: 'x' | 'y' | 'r') => {
+    const value = attribute(name) ?? fallback
+    const n = parseFloat(value) || 0
+    return value.trim().endsWith('%') ? n / 100 * (own ? across[axis] : 1) : n
+  }
+
+  let units = matrix
+  if (!own) {
+    const box = (shape as SVGGraphicsElement).getBBox()
+    // SVG draws nothing for a gradient that is fitted to a flat line.
+    if (!box.width || !box.height) return null
+    units = multiply(matrix, [box.width, 0, 0, box.height, box.x, box.y])
+  }
+  const list = (chain.find(el => el.hasAttribute('gradientTransform')) as SVGGradientElement | undefined)?.gradientTransform.baseVal
+  for (let i = 0; i < (list?.numberOfItems ?? 0); i++) {
+    const t = list!.getItem(i).matrix
+    units = multiply(units, [t.a, t.b, t.c, t.d, t.e, t.f])
+  }
+
+  if (/^linear/i.test(chain[0].tagName)) {
+    return placeGradient(false, [read('x1', '0%', 'x'), read('y1', '0%', 'y'), read('x2', '100%', 'x'), read('y2', '0%', 'y')], 0, units, stops)
+  }
+  const cx = read('cx', '50%', 'x'), cy = read('cy', '50%', 'y')
+  return placeGradient(true, [cx, cy, attribute('fx') ? read('fx', '50%', 'x') : cx, attribute('fy') ? read('fy', '50%', 'y') : cy], read('r', '50%', 'r'), units, stops)
+}
+
+/** Lottie lists the colours first, then how solid each one is. */
+export function gradientValues(stops: LottieGradient['stops']): { p: number; k: { a: 0; k: number[] } } {
+  const colors = stops.flatMap(({ offset, color: [r, g, b] }) => [offset, r, g, b])
+  const solid = stops.every(({ color }) => color[3] === 1)
+  return { p: stops.length, k: { a: 0, k: solid ? colors : [...colors, ...stops.flatMap(({ offset, color }) => [offset, color[3]])] } }
+}
+
+/** For a gradient Lottie cannot draw, the average of its colours. */
+function averageColor(shape: SVGElement, paint: string): RGBA | null {
+  const stops = gradientStops(gradientChain(shape.ownerSVGElement, paint))
+  if (!stops.length) return null
+  return [0, 1, 2, 3].map(i => stops.reduce((sum, { color }) => sum + color[i], 0) / stops.length) as RGBA
+}
+
+/** A stroke is told apart because stretching its group would bend the line too. Its gradient stays round. */
+function readPaint(shape: SVGElement, paint: string, matrix: Matrix, isStroke = false): { color: RGBA } | { gradient: LottieGradient } | null {
   if (!paint || paint === 'none') return null
-  const color = paint.startsWith('url(') ? gradientColor(shape.ownerSVGElement, paint) : parseCssColor(paint)
-  return color && color[3] > 0 ? color : null
+  if (paint.startsWith('url(')) {
+    let gradient = readGradient(shape, paint, matrix)
+    if (gradient?.space && isStroke) {
+      const { space, start, end } = gradient
+      const middle = apply(space, start)
+      gradient = { ...gradient, space: null, start: middle, end: [middle[0] + (end[0] - start[0]) * sizeOf(space), middle[1]] }
+    }
+    if (gradient) return gradient.stops.some(({ color }) => color[3] > 0) ? { gradient } : null
+  }
+  const color = paint.startsWith('url(') ? averageColor(shape, paint) : parseCssColor(paint)
+  return color && color[3] > 0 ? { color } : null
 }
 
 /**
@@ -613,52 +750,66 @@ function buildShape(shape: SVGElement, matrix: Matrix, opacity: number): unknown
   const d = shapeToD(shape)
   if (!d || d.trim().length < 4) return null
 
-  const it: unknown[] = []
-  for (const bz of svgDToLottieBeziers(d)) {
-    if (bz.v.length < 2) continue
+  const beziers = svgDToLottieBeziers(d).filter(bz => bz.v.length >= 2)
+  if (!beziers.length) return null
+  const pathsIn = (space: Matrix) => {
     // Tangents are relative to their point, so they take the matrix without its shift.
-    const linear: Matrix = [matrix[0], matrix[1], matrix[2], matrix[3], 0, 0]
-    const k: LottieBezier = {
-      v: bz.v.map(p => apply(matrix, p)),
-      i: bz.i.map(p => apply(linear, p)),
-      o: bz.o.map(p => apply(linear, p)),
-      c: bz.c,
-    }
-    it.push({ ty: 'sh', ks: { a: 0, k }, nm: 'Path', hd: false })
+    const linear: Matrix = [space[0], space[1], space[2], space[3], 0, 0]
+    return beziers.map(bz => {
+      const k: LottieBezier = {
+        v: bz.v.map(p => apply(space, p)),
+        i: bz.i.map(p => apply(linear, p)),
+        o: bz.o.map(p => apply(linear, p)),
+        c: bz.c,
+      }
+      return { ty: 'sh', ks: { a: 0, k }, nm: 'Path', hd: false }
+    })
   }
-  if (!it.length) return null
 
   const cs = window.getComputedStyle(shape)
   const number = (value: string, fallback: number) => {
     const n = parseFloat(value)
     return Number.isFinite(n) ? n : fallback
   }
+  const still = (k: unknown) => ({ a: 0, k })
+
+  const paints: { item: Record<string, unknown>; space: Matrix | null }[] = []
+  const add = (kind: 'Stroke' | 'Fill', paint: ReturnType<typeof readPaint>, opacityOf: number, rest: Record<string, unknown>) => {
+    if (!paint) return
+    const isStroke = kind === 'Stroke'
+    if ('color' in paint) {
+      const [r, g, b, a] = paint.color
+      paints.push({ space: null, item: { ty: isStroke ? 'st' : 'fl', c: still([r, g, b, 1]), o: still(opacityOf * a * opacity * 100), ...rest, nm: kind, hd: false } })
+      return
+    }
+    const { radial, start, end, highlight, stops, space } = paint.gradient
+    paints.push({ space, item: {
+      ty: isStroke ? 'gs' : 'gf', o: still(opacityOf * opacity * 100), g: gradientValues(stops), t: radial ? 2 : 1, s: still(start), e: still(end),
+      ...(radial && { h: still(highlight.length), a: still(highlight.angle) }),
+      ...rest, nm: kind, hd: false,
+    } })
+  }
 
   // Stroke before fill: SVG paints the stroke over the fill.
-  const stroke = paintColor(shape, cs.stroke)
-  const strokeWidth = number(cs.strokeWidth, 1) * Math.sqrt(Math.abs(matrix[0]*matrix[3] - matrix[1]*matrix[2]))
-  if (stroke && strokeWidth > 0) {
-    const [r, g, b, a] = stroke
-    it.push({
-      ty: 'st', c: { a:0, k:[r,g,b,1] }, o: { a:0, k: number(cs.strokeOpacity, 1) * a * opacity * 100 }, w: { a:0, k: strokeWidth },
+  const strokeWidth = number(cs.strokeWidth, 1) * sizeOf(matrix)
+  if (strokeWidth > 0) {
+    add('Stroke', readPaint(shape, cs.stroke, matrix, true), number(cs.strokeOpacity, 1), {
+      w: still(strokeWidth),
       lc: cs.strokeLinecap === 'round' ? 2 : cs.strokeLinecap === 'square' ? 3 : 1,
       lj: cs.strokeLinejoin === 'round' ? 2 : cs.strokeLinejoin === 'bevel' ? 3 : 1,
       ml: number(cs.strokeMiterlimit, 4),
-      nm: 'Stroke', hd: false,
     })
   }
+  add('Fill', readPaint(shape, cs.fill, matrix), number(cs.fillOpacity, 1), { r: cs.fillRule === 'evenodd' ? 2 : 1 })
+  if (!paints.length) return null
 
-  const fill = paintColor(shape, cs.fill)
-  if (fill) {
-    const [r, g, b, a] = fill
-    it.push({
-      ty: 'fl', c: { a:0, k:[r,g,b,1] }, o: { a:0, k: number(cs.fillOpacity, 1) * a * opacity * 100 },
-      r: cs.fillRule === 'evenodd' ? 2 : 1, nm: 'Fill', hd: false,
-    })
-  }
-
-  it.push(identityGroupTransform())
-  return { ty: 'gr', nm: shape.id || 'Shape', np: it.length, cix: 2, bm: 0, hd: false, it }
+  const group = (it: unknown[], nm: string) => ({ ty: 'gr', nm, np: it.length, cix: 2, bm: 0, hd: false, it })
+  const name = shape.id || 'Shape'
+  if (paints.every(({ space }) => !space)) return group([...pathsIn(matrix), ...paints.map(({ item }) => item), identityGroupTransform()], name)
+  // A stretched gradient is drawn round, inside a group that does the stretching.
+  return group([...paints.map(({ item, space }) => group([
+    ...pathsIn(space ? multiply(invert(space)!, matrix) : matrix), item, space ? groupTransform(space) : identityGroupTransform(),
+  ], String(item.nm))), identityGroupTransform()], name)
 }
 
 // ── Lottie property helpers ───────────────────────────────────
@@ -742,6 +893,7 @@ export function buildLottieJson(
   svgEl:  SVGSVGElement,
   preset: Preset,
   params: AnimParams,
+  background: string | null = null,
 ): LottieDocument {
   const vb          = svgEl.viewBox?.baseVal
   const W           = vb?.width  ?? 400
@@ -751,6 +903,8 @@ export function buildLottieJson(
   // bounce and in-out come back again.
   const duration    = computeCycleDuration(svgEl) / 1000
   const totalFrames = Math.max(1, Math.round(duration * FRAME_RATE))
+
+  const putBack = rewind(svgEl)
 
   // ── Pass 1: geometry ─────────────────────────────────────────
   // Read colours with the artwork on show. Some presets animate fill opacity,
@@ -826,6 +980,7 @@ export function buildLottieJson(
   }
 
   restorePlayback(svgEl)
+  putBack()
 
   // ── Build layers ─────────────────────────────────────────────
   // RDP tolerances per property — tight enough to be imperceptible, loose
@@ -858,6 +1013,25 @@ export function buildLottieJson(
     }
   })
 
+  if (background) {
+    const [r, g, b] = parseCssColor(background)
+    const k: LottieBezier = { v: [[0, 0], [W, 0], [W, H], [0, H]], i: [[0, 0], [0, 0], [0, 0], [0, 0]], o: [[0, 0], [0, 0], [0, 0], [0, 0]], c: true }
+    // Last is lowest.
+    layers.push({
+      ddd: 0, ind: layers.length + 1, ty: 4, nm: 'Background', sr: 1,
+      ks: { o: still(100), r: still(0), p: still([0, 0, 0]), a: still([0, 0, 0]), s: still([100, 100, 100]) },
+      shapes: [{
+        ty: 'gr', nm: 'Background', np: 3, cix: 2, bm: 0, hd: false,
+        it: [
+          { ty: 'sh', ks: still(k), nm: 'Path', hd: false },
+          { ty: 'fl', c: still([r, g, b, 1]), o: still(100), r: 1, nm: 'Fill', hd: false },
+          identityGroupTransform(),
+        ],
+      }],
+      ao: 0, ip: 0, op: totalFrames, st: 0, bm: 0,
+    })
+  }
+
   return {
     v: LOTTIE_VERSION, nm: `Reframe — ${preset.name}`,
     fr: FRAME_RATE, ip: 0, op: totalFrames, w: W, h: H, ddd: 0,
@@ -866,8 +1040,8 @@ export function buildLottieJson(
   }
 }
 
-export function exportLottie(svgEl: SVGSVGElement, preset: Preset, params: AnimParams): void {
-  const doc  = buildLottieJson(svgEl, preset, params)
+export function exportLottie(svgEl: SVGSVGElement, preset: Preset, params: AnimParams, background: string | null = null): void {
+  const doc  = buildLottieJson(svgEl, preset, params, background)
   // Compact output + round floats to 3 decimals (sub-pixel, imperceptible).
   // Full-precision floats and pretty-print bloat these files 2–3× — a real
   // concern for importer memory on complex, many-layer animations.

@@ -1,0 +1,98 @@
+/*
+ * The one button. In the app it is compact, with 12px text; on
+ * landing pages it is larger. Its measures come from html[data-theme]. Colours come from the --btn-* tokens in
+ * globals.css, which change with the surface a button sits on.
+ */
+.button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  margin: 0;
+  border: 0;
+  border-radius: var(--btn-radius, var(--radius-pill));
+  font-family: var(--font-geist-sans), sans-serif;
+  font-size: var(--btn-font, 14px);
+  font-weight: var(--btn-weight, 400);
+  line-height: 18px;
+  letter-spacing: 0.028px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.sm { height: var(--btn-sm, 32px); padding: 0 10px; }
+.md { height: var(--btn-md, 38px); padding: 0 12px; }
+.lg { height: var(--btn-lg, 42px); padding: 0 16px; }
+/* Landing pages only. */
+.xl { height: 48px; padding: 0 26px; font-size: 16px; line-height: 22px; }
+/* A button on its own over the canvas, such as help. */
+.fab { width: var(--btn-fab, 52px); height: var(--btn-fab, 52px); padding: 0; border-radius: var(--card-radius, 999px); }
+
+.sm.iconOnly { width: var(--btn-sm, 32px); padding: 0; }
+.md.iconOnly { width: var(--btn-md, 38px); padding: 0; }
+.lg.iconOnly { width: var(--btn-lg, 42px); padding: 0; }
+
+.block { width: 100%; }
+
+.primary {
+  background: var(--btn-primary);
+  box-shadow: var(--btn-gloss, inset 0 2.5px 5px rgba(255, 255, 255, 0.35));
+  color: #fff;
+}
+
+.secondary {
+  background: var(--btn-secondary);
+  box-shadow: inset 0 0 0 0.8px var(--btn-secondary-line);
+  color: var(--btn-text);
+}
+
+.ghost { background: transparent; color: var(--btn-text-quiet); }
+
+.raised {
+  border: var(--infobtn-border);
+  background: var(--infobtn-bg);
+  box-shadow: var(--infobtn-shadow);
+  backdrop-filter: var(--infobtn-blur);
+  -webkit-backdrop-filter: var(--infobtn-blur);
+}
+
+.button:active:not(:disabled) { transform: scale(0.96); }
+
+@media (hover: hover) {
+  .primary:hover:not(:disabled) { background: var(--btn-primary-hover); }
+  .secondary:hover:not(:disabled) { background: var(--btn-secondary-hover); }
+  .ghost:hover:not(:disabled) { background: var(--btn-ghost-hover); color: var(--btn-text); }
+  .raised:hover:not(:disabled) { background: var(--infobtn-hover-bg); }
+}
+
+.ghost[aria-expanded='true'] { background: var(--btn-ghost-hover); color: var(--btn-text); }
+
+.button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.button:disabled { cursor: not-allowed; opacity: 0.4; }
+.button[aria-busy='true'] { cursor: progress; opacity: 0.8; }
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+  .button:active:not(:disabled) { transform: none; }
+}

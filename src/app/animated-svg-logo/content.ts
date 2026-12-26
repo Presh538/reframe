@@ -11,7 +11,8 @@ export const config: LandingConfig = {
   h1: 'Make an animated SVG logo',
   heroSubhead:
     'Upload your logo as an SVG and give it an entrance: drawn on, wiped in letter by letter, or settled into place. Export an animated SVG for your website, a transparent GIF for slides and email, or Lottie for an app.',
-  primaryCta: 'Animate your logo free →',
+  primaryCta: 'Animate your logo free',
+  art: { sample: 'bloom', caption: 'Try “Turn slowly while the petals breathe.”' },
   howHeading: 'How to animate a logo',
   howSubhead: 'From a static SVG to a moving logo, without After Effects.',
   steps: [

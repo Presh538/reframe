@@ -11,11 +11,12 @@ export const config: LandingConfig = {
   h1: 'Make an SVG loading animation',
   heroSubhead:
     'Turn an icon or mark into a loader. Animate it with a prompt or a preset, loop it continuously, and export an animated SVG that needs no player, Lottie JSON for your app, or a transparent GIF.',
-  primaryCta: 'Build a loader free →',
+  primaryCta: 'Build a loader free',
+  art: { sample: 'loader', caption: 'Try “Spin each ring at its own pace, forever.”' },
   howHeading: 'How to make a loading animation',
   howSubhead: 'A looping loader from any SVG, in the browser.',
   steps: [
-    ['Start from an SVG', 'Upload an icon, logo mark or simple shape. It’s checked and cleaned for safety, and we don’t keep a copy.'],
+    ['Start from an SVG', 'Upload an icon, logo mark or simple shape. It’s checked and cleaned for safety, and we don’t keep a copy unless you’re signed in.'],
     ['Add the motion', 'Describe it in plain English, or pick a preset. Set the loop to run continuously so it never stops while your page waits.'],
     ['Get the timing right', 'Tune speed, easing and delay, and target whole groups or individual paths so only the parts you want move.'],
     ['Export SVG, Lottie or GIF', 'An animated SVG you can place in an img tag, Lottie JSON for lottie-web, lottie-react or any Lottie player, or a GIF with a transparent background.'],

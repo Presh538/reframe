@@ -33,7 +33,7 @@ const cookieStore = { get: jest.fn(), set: jest.fn() }
 jest.mock('next/headers', () => ({ cookies: async () => cookieStore }))
 
 import { checkRateLimit } from '@/lib/rate-limit'
-import { consumeGuestAiTrial } from '@/lib/billing/guest-trial'
+import { consumeGuestAiTrial, restoreGuestAiTrial } from '@/lib/billing/guest-trial'
 import { ALLOWANCE } from '@/lib/billing/policy'
 
 const RUN = `livetest-${Date.now()}`
@@ -133,5 +133,16 @@ suite('live guest AI trial', () => {
       expect(result.setCookie).toMatch(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
       expect(result.remaining).toBe(ALLOWANCE.guestAiPerWindow - 1)
     }
+  })
+
+  it('gives a generation back when it came to nothing', async () => {
+    const ip = freshNetwork()
+    const first = await consumeGuestAiTrial(request(ip))
+    if (!first.allowed) throw new Error('expected an allowance')
+    await restoreGuestAiTrial(first.key)
+
+    cookieStore.get.mockReturnValue({ value: first.setCookie })
+    const second = await consumeGuestAiTrial(request(ip))
+    expect(second).toMatchObject({ allowed: true, remaining: ALLOWANCE.guestAiPerWindow - 1 })
   })
 })

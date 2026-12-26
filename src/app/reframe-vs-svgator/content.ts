@@ -15,7 +15,7 @@ export const config: LandingConfig = {
   h1: 'Reframe vs SVGator',
   heroSubhead:
     'SVGator is a full SVG animation editor with a keyframe timeline, interactivity and app exports. Reframe is narrower: you bring an SVG, describe the motion or pick a preset, and export. The biggest practical difference is cost to export: SVGator’s free plan exports static SVG only, while a free Reframe account includes 3 clean exports a month, animated SVG and Lottie included.',
-  primaryCta: 'Try Reframe free →',
+  primaryCta: 'Try Reframe free',
   comparison: {
     heading: 'At a glance',
     competitor: 'SVGator',
@@ -37,11 +37,12 @@ export const config: LandingConfig = {
       ['SVGator MCP', 'https://www.svgator.com/mcp-for-ai-animations'],
     ],
   },
+  art: { sample: 'jelly', caption: 'Try “Float up and down while the tentacles sway.”' },
   howHeading: 'How animating an SVG works in Reframe',
   howSubhead: 'No timeline to learn.',
   steps: [
-    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy.'],
-    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI chooses from 35 animation styles, or pick a one-click preset.'],
+    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy unless you’re signed in.'],
+    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI animates the parts you mean, or pick one of 35 ready-made styles.'],
     ['Fine-tune', 'Adjust speed, easing, delay and direction, and choose which elements move.'],
     ['Export', 'Download animated SVG, Lottie JSON, GIF or WebM.'],
   ],

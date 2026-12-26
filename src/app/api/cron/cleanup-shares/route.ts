@@ -1,5 +1,6 @@
 /**
- * GET /api/cron/cleanup-shares — scheduled purge of expired share blobs.
+ * GET /api/cron/cleanup-shares — scheduled purge of expired share blobs, and
+ * of projects that were deleted long enough ago that undo is over.
  *
  * Vercel Blob has no native TTL, so this endpoint deletes any share older
  * than SHARE_TTL_DAYS. It is invoked by a Vercel Cron Job (see vercel.json).
@@ -12,6 +13,8 @@
  */
 
 import { NextResponse, type NextRequest } from 'next/server'
+import { integrationStatus } from '@/lib/env'
+import { purgeDeletedProjects } from '@/lib/projects/store'
 import { deleteExpiredShares } from '@/lib/share'
 
 export const runtime  = 'nodejs'
@@ -32,13 +35,22 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  try {
-    const { scanned, deleted } = await deleteExpiredShares()
-    console.log(`[cron:cleanup-shares] scanned=${scanned} deleted=${deleted}`)
-    return NextResponse.json({ ok: true, scanned, deleted })
-  } catch (e) {
-    const message = e instanceof Error ? e.message : 'cleanup failed'
-    console.error('[cron:cleanup-shares]', message)
+  // Each runs whether or not the other fails.
+  const [shares, projects] = await Promise.allSettled([
+    deleteExpiredShares(),
+    integrationStatus.database() ? purgeDeletedProjects() : 0,
+  ])
+
+  for (const [name, result] of [['shares', shares], ['projects', projects]] as const) {
+    if (result.status === 'rejected') {
+      console.error(`[cron:cleanup-shares] ${name}`, result.reason instanceof Error ? result.reason.message : 'cleanup failed')
+    }
+  }
+  if (shares.status === 'rejected' || projects.status === 'rejected') {
     return NextResponse.json({ error: 'Cleanup failed' }, { status: 500 })
   }
+
+  const { scanned, deleted } = shares.value
+  console.log(`[cron:cleanup-shares] scanned=${scanned} deleted=${deleted} projects=${projects.value}`)
+  return NextResponse.json({ ok: true, scanned, deleted, projects: projects.value })
 }

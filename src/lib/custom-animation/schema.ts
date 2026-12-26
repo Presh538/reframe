@@ -30,6 +30,9 @@ export const SceneNodeSchema = z.object({
     width: finiteNumber.nonnegative(),
     height: finiteNumber.nonnegative(),
   }),
+  /** #rrggbb as shown now. Left out for groups, gradients and no paint. */
+  fill: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
+  stroke: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
 })
 
 export const SceneManifestSchema = z.object({
@@ -37,6 +40,8 @@ export const SceneManifestSchema = z.object({
   height: finiteNumber.positive(),
   nodes: z.array(SceneNodeSchema).min(1).max(120),
 })
+
+export const EasingSchema = z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'spring', 'back', 'snappy'])
 
 export const CustomKeyframeSchema = z.object({
   offset: finiteNumber.min(0).max(1),
@@ -46,6 +51,11 @@ export const CustomKeyframeSchema = z.object({
   scaleX: scale.optional(),
   scaleY: scale.optional(),
   opacity: finiteNumber.min(0).max(1).optional(),
+  blur: finiteNumber.min(0).max(60).optional(),
+  /** How much of the outline is drawn, 0 to 1. Only for a single shape with a stroke. */
+  draw: finiteNumber.min(0).max(1).optional(),
+  /** The pace from here to the next frame. The track's own when left out. */
+  easing: EasingSchema.optional(),
 }).strict()
 
 export const CustomTrackSchema = z.object({
@@ -55,7 +65,7 @@ export const CustomTrackSchema = z.object({
     y: finiteNumber.min(0).max(1),
   }).default({ x: 0.5, y: 0.5 }),
   delay: finiteNumber.min(0).max(10).default(0),
-  easing: z.enum(['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out', 'spring', 'back', 'snappy']),
+  easing: EasingSchema,
   keyframes: z.array(CustomKeyframeSchema).min(2).max(16),
 }).strict().superRefine((track, ctx) => {
   if (track.keyframes[0]?.offset !== 0) {
@@ -76,6 +86,11 @@ export const AnimationPlanSchema = z.object({
   name: z.string().min(1).max(80),
   duration: finiteNumber.min(0.2).max(20),
   tracks: z.array(CustomTrackSchema).min(1).max(40),
+  /**
+   * The easing the panel showed when the plan was made. While it still shows
+   * that, each part keeps its own pace. Choosing another sets it for them all.
+   */
+  easing: EasingSchema.optional(),
 }).strict()
 
 export type SceneNode = z.infer<typeof SceneNodeSchema>

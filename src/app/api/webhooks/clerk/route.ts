@@ -1,9 +1,10 @@
 import { createHash } from 'crypto'
 import { verifyWebhook } from '@clerk/nextjs/webhooks'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, ne } from 'drizzle-orm'
 import { NextResponse, type NextRequest } from 'next/server'
+import { endSubscriptions } from '@/lib/billing/provider-reconciliation'
 import { getDatabase } from '@/lib/db/client'
-import { appUsers, webhookEvents } from '@/lib/db/schema'
+import { appUsers, projects, webhookEvents } from '@/lib/db/schema'
 import { requireServerEnv } from '@/lib/env'
 
 export const runtime = 'nodejs'
@@ -43,8 +44,8 @@ export async function POST(request: NextRequest) {
       provider: 'clerk',
       providerEventId,
       eventType: event.type,
+      // The payload holds a name and an email address, so only its hash is kept.
       payloadSha256,
-      payload: JSON.parse(rawBody) as Record<string, unknown>,
     }).onConflictDoNothing()
 
     const [stored] = await db.select({ status: webhookEvents.status })
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ received: true }, { headers: { 'Cache-Control': 'no-store' } })
     }
 
-    await db.transaction(async (tx) => {
+    const deletedUserId = await db.transaction(async (tx) => {
       if (event.type === 'user.created' || event.type === 'user.updated') {
         const primaryEmail = event.data.email_addresses.find(
           (email) => email.id === event.data.primary_email_address_id,
@@ -77,23 +78,33 @@ export async function POST(request: NextRequest) {
             displayName,
             updatedAt: new Date(),
           },
+          // Events can arrive late. One must not bring back a deleted person's details.
+          setWhere: ne(appUsers.status, 'deleted'),
         })
       } else if (event.type === 'user.deleted' && event.data.id) {
-        await tx.update(appUsers).set({
+        const [deleted] = await tx.update(appUsers).set({
           status: 'deleted',
           primaryEmail: null,
           displayName: null,
           deletedAt: new Date(),
           updatedAt: new Date(),
-        }).where(eq(appUsers.clerkUserId, event.data.id))
-      }
+        }).where(eq(appUsers.clerkUserId, event.data.id)).returning({ id: appUsers.id })
 
-      await tx.update(webhookEvents).set({
-        status: 'processed',
-        attempts: 1,
-        processedAt: new Date(),
-      }).where(eventWhere)
+        // Billing rows are kept for accounting. Artwork has no such reason.
+        if (deleted) await tx.delete(projects).where(eq(projects.userId, deleted.id))
+        return deleted?.id
+      }
     })
+
+    // They can no longer reach the billing page to cancel. If this fails the
+    // event stays unprocessed, and Clerk sends it again.
+    if (deletedUserId) await endSubscriptions(deletedUserId)
+
+    await db.update(webhookEvents).set({
+      status: 'processed',
+      attempts: 1,
+      processedAt: new Date(),
+    }).where(eventWhere)
 
     return NextResponse.json({ received: true }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {

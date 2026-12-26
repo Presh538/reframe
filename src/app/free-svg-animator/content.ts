@@ -11,7 +11,8 @@ export const config: LandingConfig = {
   h1: 'A free SVG animator that runs in your browser',
   heroSubhead:
     'Upload an SVG, animate it with a preset or an AI prompt, and preview it as often as you like without an account. A free account includes 3 clean exports a month, animated SVG included. Here is exactly what is free and what isn’t.',
-  primaryCta: 'Start animating free →',
+  primaryCta: 'Start animating free',
+  art: { sample: 'jelly', caption: 'Try “Float up and down while the tentacles sway.”' },
   howHeading: 'What you can do for free',
   howSubhead: 'No install and no trial period.',
   steps: [

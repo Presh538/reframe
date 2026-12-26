@@ -31,10 +31,11 @@ async function lockAccount(tx: Tx, userId: string) {
   return account
 }
 
+/** Deleted accounts count: their refunds and cancellations still have to be recorded. */
 async function trustedOrder(tx: Tx, order: Order, includeInactive = false) {
   const identity = z.string().uuid().safeParse(order.customer.externalId)
   if (!identity.success || !order.productId) throw new UntrustedBillingEventError('Invalid order references')
-  const [user] = await tx.select().from(appUsers).where(and(eq(appUsers.id, identity.data), eq(appUsers.status, 'active'))).limit(1)
+  const [user] = await tx.select().from(appUsers).where(eq(appUsers.id, identity.data)).limit(1)
   const [product] = await tx.select().from(billingProducts).where(and(eq(billingProducts.providerProductId, order.productId), includeInactive ? undefined : eq(billingProducts.active, true))).limit(1)
   if (!user || !product) throw new UntrustedBillingEventError('Unknown user or product')
   await lockAccount(tx, user.id)
@@ -95,7 +96,7 @@ export function subscriptionStateFromWebhook(subscription: Subscription, observe
 }
 
 async function syncWithin(tx: Tx, state: SubscriptionState) {
-  const [user] = await tx.select().from(appUsers).where(and(eq(appUsers.id, state.userId), eq(appUsers.status, 'active'))).limit(1)
+  const [user] = await tx.select().from(appUsers).where(eq(appUsers.id, state.userId)).limit(1)
   const [product] = await tx.select().from(billingProducts).where(eq(billingProducts.providerProductId, state.providerProductId)).limit(1)
   if (!user || !product || !planProduct(product.productKey)) throw new UntrustedBillingEventError('Unknown subscription owner or plan')
   const [previous] = await tx.select().from(subscriptions).where(eq(subscriptions.providerSubscriptionId, state.providerSubscriptionId)).for('update').limit(1)
@@ -110,7 +111,7 @@ async function syncWithin(tx: Tx, state: SubscriptionState) {
   const until = state.endedAt ?? state.currentPeriodEnd
   await tx.update(entitlementGrants).set({ revokedAt: new Date() }).where(and(eq(entitlementGrants.userId, state.userId),
     eq(entitlementGrants.sourceType, 'subscription'), eq(entitlementGrants.sourceId, state.providerSubscriptionId), isNull(entitlementGrants.revokedAt)))
-  if (ENTITLING_STATUSES.includes(state.status) && until > new Date()) {
+  if (user.status === 'active' && ENTITLING_STATUSES.includes(state.status) && until > new Date()) {
     for (const featureKey of PLAN_FEATURES.pro) {
       await tx.insert(entitlementGrants).values({ userId: state.userId, featureKey, sourceType: 'subscription', sourceId: state.providerSubscriptionId,
         expiresAt: until, idempotencyKey: `subscription:${state.providerSubscriptionId}:feature:${featureKey}` })
@@ -174,7 +175,8 @@ export async function fulfillPaidOrder(order: Order, observedAt?: Date): Promise
         || intent.providerCheckoutId !== order.checkoutId) throw new UntrustedBillingEventError('Checkout ownership or product mismatch')
     }
     const local = await mirrorWithin(tx, order, user.id, product.productKey)
-    if (['refunded', 'disputed'].includes(local.status)) return user.id
+    // Money that arrives after an account is deleted is recorded, but buys nothing.
+    if (user.status !== 'active' || ['refunded', 'disputed'].includes(local.status)) return user.id
     if (product.productKey === 'ai_credits_25' || product.productKey === 'project_pass_7d') {
       const expiresAt = product.productKey === 'project_pass_7d' ? new Date(local.createdAt.getTime() + PROJECT_PASS_DAYS * 86400000) : null
       if (!expiresAt || expiresAt > new Date()) await grantCredits({ userId: user.id, amount: product.productKey === 'ai_credits_25' ? 25 : PROJECT_PASS_AI_CREDITS,

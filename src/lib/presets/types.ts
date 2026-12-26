@@ -28,7 +28,7 @@ export type PresetBuilder = {
   ease: (p: AnimParams) => string
   /** Computed duration: baseDuration / speed */
   dur: (base: number, p: AnimParams) => string
-  /** Formatted delay for element i with stagger */
+  /** Formatted delay for element i. The gaps between parts follow the speed, as the parts do. */
   delay: (p: AnimParams, i?: number, stagger?: number) => string
 }
 
@@ -43,7 +43,7 @@ export const B: PresetBuilder = {
   dir: animationDirection,
   ease: (p) => EASING_CSS[p.easing] ?? 'ease-in-out',
   dur: (base, p) => (base / p.speed).toFixed(3) + 's',
-  delay: (p, i = 0, stagger = 0) => (p.delay + i * stagger).toFixed(3) + 's',
+  delay: (p, i = 0, stagger = 0) => (p.delay + (i * stagger) / p.speed).toFixed(3) + 's',
 }
 
 export type { Preset, PresetCategory, AnimParams }

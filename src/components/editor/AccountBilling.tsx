@@ -1,7 +1,8 @@
 'use client'
 
+import { Button } from '@/components/ui/Button'
 import { useCallback, useEffect, useId, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/ssr'
 import styles from './AccountBilling.module.css'
 import { onReturnToPage, startCheckout, trustedPolarUrl } from '@/lib/billing/checkout-client'
 import { FREE_CLEAN_EXPORTS_PER_MONTH, PRICE, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
@@ -232,7 +233,7 @@ export function AccountBilling() {
     && !(subscribed && (offer.key === 'pro_monthly' || offer.key === 'project_pass_7d')))
 
   return (
-    <section className={styles.root} aria-labelledby={titleId} aria-busy={loading || buying !== null}>
+    <section className={styles.root} data-buttons="inherit" aria-labelledby={titleId} aria-busy={loading || buying !== null}>
       <header className={styles.header}>
         <h2 id={titleId} className={styles.title}>Billing</h2>
         <p className={styles.subtitle}>Your plan, AI credits and payments.</p>
@@ -244,9 +245,7 @@ export function AccountBilling() {
         <div className={styles.alert} role="alert">
           <p className={styles.alertText}>{error}</p>
           {canRetry && (
-            <button type="button" className={styles.linkButton} onClick={() => { setError(''); void refresh() }}>
-              Retry
-            </button>
+            <Button size="sm" onClick={() => { setError(''); void refresh() }}>Retry</Button>
           )}
         </div>
       )}
@@ -357,18 +356,17 @@ export function AccountBilling() {
           <div className={styles.content}>
             <div className={styles.actions}>
               {offers.map((offer, index) => (
-                <button
+                <Button
                   key={offer.key}
-                  type="button"
                   // The first offer is the primary action unless the customer
                   // already has a subscription to manage.
-                  className={`${styles.button} ${index === 0 && !subscribed ? styles.primary : ''}`}
+                  variant={index === 0 && !subscribed ? 'primary' : 'secondary'}
                   disabled={buying !== null}
-                  aria-busy={buying === offer.key}
+                  busy={buying === offer.key}
                   onClick={() => { void buy(offer.key, offer.label) }}
                 >
                   {buying === offer.key ? 'Opening checkout…' : offer.label}
-                </button>
+                </Button>
               ))}
             </div>
             <p className={styles.caption}>
@@ -386,17 +384,11 @@ export function AccountBilling() {
           <h3 className={styles.label}>Manage</h3>
           <div className={styles.content}>
             <div className={styles.actions}>
-              <button
-                type="button"
-                className={`${styles.button} ${subscribed ? styles.primary : ''}`}
-                disabled={busy}
-                aria-busy={busy}
-                onClick={openPortal}
-              >
+              <Button variant={subscribed ? 'primary' : 'secondary'} busy={busy} onClick={openPortal}>
                 {busy ? 'Opening…' : 'Manage billing'}
-                <ExternalLink size={14} aria-hidden="true" />
+                <ArrowSquareOutIcon size={16} aria-hidden="true" />
                 <span className={styles.srOnly}> (opens Polar)</span>
-              </button>
+              </Button>
             </div>
             <p className={styles.caption}>Payment method, invoices and cancellation are handled on Polar.</p>
           </div>
@@ -454,9 +446,7 @@ export function CheckoutFeedback({ onOpenExport }: { onOpenExport: () => void })
   return (
     <div className={styles.toast} role="status" aria-live="polite" aria-atomic="true">
       <p className={styles.toastText}>{message}</p>
-      <button type="button" className={styles.toastButton} aria-label="Dismiss payment status" onClick={() => setMessage('')}>
-        Dismiss
-      </button>
+      <Button aria-label="Dismiss payment status" onClick={() => setMessage('')}>Dismiss</Button>
     </div>
   )
 }

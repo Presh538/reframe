@@ -8,38 +8,22 @@
   min-height: 40px;
   box-sizing: border-box;
   padding: 6px 6px 6px 12px;
-  border-radius: 10px;
-  background: #0e0e0f;
+  border-radius: 18px;
+  background: var(--ui-field);
   font-family: var(--font-geist-sans), sans-serif;
   font-size: 13px;
   line-height: 18px;
   letter-spacing: 0.026px;
-  color: #b4b4b8;
+  color: var(--ui-text-soft);
 }
 
 .terms strong {
   font-weight: 500;
-  color: #fff;
+  color: var(--ui-text);
 }
 
 .text { margin: 0; }
 
-.action {
-  flex-shrink: 0;
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  font: inherit;
-  color: #fff;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.action:hover { background: rgba(255, 255, 255, 0.16); }
-
-@media (prefers-reduced-motion: reduce) {
-  .action { transition: none; }
-}
+/* The usual button grey disappears against this notice in the light theme. */
+:global(html[data-theme='light']) .terms button { background: var(--ui-card); box-shadow: var(--ui-card-shadow); }
+:global(html[data-theme='light']) .terms button:hover { background: var(--btn-secondary-hover); }

@@ -12,5 +12,5 @@ it('returns undefined rather than a free-looking zero when it cannot price', () 
   expect(estimateCostMicros('claude-haiku-4-5', undefined, undefined)).toBeUndefined()
 })
 it('prices the model the route actually calls', () => {
-  expect(estimateCostMicros(AI_ANIMATE_MODEL, 1_000_000, 0)).toBe(1_000_000)
+  expect(estimateCostMicros(AI_ANIMATE_MODEL, 1_000_000, 0)).toBe(100_000)
 })

@@ -8,11 +8,12 @@
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
 import { temporal } from 'zundo'
-import type { EditorState, AnimParams, ExportFormat, SvgLayerInfo } from '@/types'
-import { DEFAULT_PARAMS } from '@/types'
+import type { ArtworkSettings, EditorState, AnimParams, ExportFormat, SvgLayerInfo } from '@/types'
+import { DEFAULT_ARTWORK, DEFAULT_PARAMS } from '@/types'
 import { fragmentSvg } from '@/lib/svg/fragment'
 import { extractLayerInfo, normalizeSvgElement } from '@/lib/svg/sanitize'
 import type { AnimationPlan } from '@/lib/custom-animation/schema'
+import type { Look } from '@/lib/custom-animation/ai-reply'
 import { artworkIdFor } from '@/lib/billing/export-rules'
 
 // ── Actions ───────────────────────────────────────────────────
@@ -28,10 +29,16 @@ interface EditorActions {
   setActivePreset: (id: string | null) => void
   /** Apply a schema-validated custom animation plan */
   setCustomAnimationPlan: (plan: AnimationPlan | null) => void
+  /** Changes motion, settings and artwork together, as one step to undo */
+  applyLook: (look: Look) => void
   /** Update a single animation parameter */
   updateParam: <K extends keyof AnimParams>(key: K, value: AnimParams[K]) => void
   /** Replace all params at once (e.g. on preset change) */
   resetParams: () => void
+  /** Change the background, padding or colours */
+  updateArtwork: (change: Partial<ArtworkSettings>) => void
+  /** Note which colours the file has, for the panel to list */
+  setArtworkColors: (colors: string[]) => void
   /** Set export format */
   setFormat: (format: ExportFormat) => void
   /** Toggle play/pause */
@@ -65,6 +72,8 @@ const INITIAL_STATE: EditorState = {
   activePresetId: null,
   customAnimationPlan: null,
   params: DEFAULT_PARAMS,
+  artwork: DEFAULT_ARTWORK,
+  artworkColors: [],
   format: 'gif',
   isPlaying: false,
   isFragmented: false,
@@ -95,6 +104,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
           svgFileName: fileName,
           svgLayers: layers,
           artworkId: artworkIdFor(source, fileName),
+          artwork: DEFAULT_ARTWORK,
           isFragmented: false,
           svgHasGroups: true,
           activePresetId: null,
@@ -107,7 +117,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
           svgLayers: layers,
           isFragmented: false,
           svgHasGroups: true,
-          activePresetId: null,
+          // A preset plays on any grouping. A plan names parts that have now moved.
           customAnimationPlan: null,
         }, false, 'setGroupedSource'),
 
@@ -120,6 +130,9 @@ export const useEditorStore = create<EditorState & EditorActions>()(
       setCustomAnimationPlan: (plan) =>
         set({ customAnimationPlan: plan, ...(plan ? { activePresetId: null } : {}) }, false, 'setCustomAnimationPlan'),
 
+      applyLook: ({ activePresetId, customAnimationPlan, params, artwork }) =>
+        set({ activePresetId, customAnimationPlan, params, artwork }, false, 'applyLook'),
+
       updateParam: (key, value) =>
         set(
           (s) => ({ params: { ...s.params, [key]: value } }),
@@ -129,6 +142,12 @@ export const useEditorStore = create<EditorState & EditorActions>()(
 
       resetParams: () =>
         set({ params: DEFAULT_PARAMS }, false, 'resetParams'),
+
+      updateArtwork: (change) =>
+        set((s) => ({ artwork: { ...s.artwork, ...change } }), false, 'updateArtwork'),
+
+      setArtworkColors: (artworkColors) =>
+        set({ artworkColors }, false, 'setArtworkColors'),
 
       setFormat: (format) =>
         set({ format }, false, 'setFormat'),
@@ -191,6 +210,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
         activePresetId: state.activePresetId,
         customAnimationPlan: state.customAnimationPlan,
         params:        state.params,
+        artwork:       state.artwork,
         isFragmented:  state.isFragmented,
       }),
       // Limit history to 40 steps to keep memory bounded
@@ -208,6 +228,7 @@ export const useEditorStore = create<EditorState & EditorActions>()(
         past.activePresetId === current.activePresetId &&
         past.customAnimationPlan === current.customAnimationPlan &&
         past.isFragmented === current.isFragmented &&
+        past.artwork === current.artwork &&
         sameParams(past.params, current.params),
     }),
     {
@@ -232,6 +253,19 @@ function sameParams(a: AnimParams, b: AnimParams): boolean {
 // Call directly from event handlers (outside React render).
 export const undoEditor = () => useEditorStore.temporal.getState().undo()
 export const redoEditor = () => useEditorStore.temporal.getState().redo()
+
+let settling: ReturnType<typeof setTimeout> | undefined
+/**
+ * Changes the artwork while a colour is being picked. The picker reports every
+ * shade it passes, so only the first is a step to undo until it rests.
+ */
+export function updateArtworkLive(change: Partial<ArtworkSettings>): void {
+  const history = useEditorStore.temporal.getState()
+  useEditorStore.getState().updateArtwork(change)
+  history.pause()
+  clearTimeout(settling)
+  settling = setTimeout(history.resume, 500)
+}
 
 // ── Selectors (memoised for performance) ──────────────────────
 

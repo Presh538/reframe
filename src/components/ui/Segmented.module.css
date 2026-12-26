@@ -1,0 +1,46 @@
+/* One track holding a few choices; the chosen one is raised out of it. */
+.group {
+  display: flex;
+  gap: 2px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 3px;
+  border-radius: var(--btn-radius);
+  background: var(--btn-chip);
+}
+
+.option {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: transparent;
+  color: var(--btn-chip-text);
+  font: 500 12px/18px var(--font-geist-sans), sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+/* Three choices line up from row to row; longer lists fit their words. */
+.even .option { flex: 1 1 0; padding: 0 2px; }
+
+.option:hover:not(:disabled) { color: var(--btn-chip-text-selected); }
+.option:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.option[aria-pressed='true'],
+.option[aria-selected='true'] {
+  background: var(--btn-chip-selected);
+  color: var(--btn-chip-text-selected);
+}
+
+.option:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .option { transition: none; }
+}

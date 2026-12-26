@@ -43,7 +43,7 @@ const RequestSchema = z.object({
 // Note: <use> is intentionally allowed because it has legitimate SVG sprite uses;
 // external hrefs on <use> are caught by EXTERNAL_REFS below.
 const FORBIDDEN_ELEMENTS = /<(script|foreignObject|iframe|embed|object|link|image|feImage|animate|set|animateTransform|animateMotion)[\s>/]/gi
-const FORBIDDEN_ATTRS = /\s(on\w+|javascript:)/gi
+const FORBIDDEN_ATTRS = /\s(on\w+(?=\s*=)|javascript:)/gi
 const EXTERNAL_REFS = /\s(href|src|xlink:href)\s*=\s*["'](?!#|data:image\/(png|jpeg|gif|webp))/gi
 
 // ── Handler ───────────────────────────────────────────────────

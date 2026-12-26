@@ -148,6 +148,8 @@ export function trackAiPromptSubmitted(props: {
 export function trackAiPromptSucceeded(props: {
   presetId:    string
   promptLength: number
+  /** instant: done in the browser. preset: stood in for an AI that was down. */
+  source: 'ai' | 'instant' | 'preset'
 }) {
   capture('ai_prompt_succeeded', props)
 }
@@ -166,9 +168,25 @@ export function trackLibraryItemSelected(props: {
   itemId:   string
   itemName: string
   category: string
-  source:   'editor' | '3d'
+  source:   'editor' | '3d' | 'start'
 }) {
   capture('library_item_selected', props)
+}
+
+// ── Homepage ─────────────────────────────────────────────────────
+
+/** Fired once per visit for each section someone actually reaches. */
+export function trackHomeSection(props: { section: string }) {
+  capture('home_section_viewed', props)
+}
+
+/** A press on a button, link or question, named by where it is: `closing:upload`, `faq:Is Reframe free to use?`. */
+export function trackHomeAction(props: { action: string }) {
+  capture('home_action', props)
+}
+
+export function trackHomeFilm(props: { step: 'played' | 'paused' | 'chapter' | 'finished'; chapter?: string }) {
+  capture('home_film', props)
 }
 
 // ── 3D mode ───────────────────────────────────────────────────────

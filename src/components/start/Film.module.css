@@ -1,0 +1,33 @@
+/* No taller than leaves room for the heading and the chapters. */
+.film { display: grid; gap: clamp(16px, 2.4vw, 28px); width: min(100%, max(640px, (100dvh - 420px) * 1.6)); margin: 0 auto; }
+.window { position: relative; overflow: hidden; border-radius: clamp(14px, 1.8vw, 24px); background: #ECEDEF; box-shadow: 0 30px 80px -20px rgba(60, 14, 0, 0.45); }
+.video { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; }
+.toggle { position: absolute; right: 12px; bottom: 12px; opacity: 0; transition: opacity 0.15s; }
+.window:hover .toggle, .toggle:focus-visible, .toggle[aria-label^='Play'] { opacity: 1; }
+@media (hover: none) { .toggle { opacity: 1; } }
+
+.chapters { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chapter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px 4px 0;
+  border: 0;
+  background: none;
+  color: #16161A;
+  font: 400 13px/19px var(--font-geist-sans), sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.chapter strong { font-size: 15px; font-weight: 600; line-height: 21px; letter-spacing: -0.01em; }
+.chapter:focus-visible { outline: 2px solid #16161A; outline-offset: 6px; border-radius: 4px; }
+.track { position: relative; width: 100%; height: 3px; margin-bottom: 10px; overflow: hidden; border-radius: 3px; background: rgba(22, 22, 26, 0.25); }
+.track::after { position: absolute; inset: 0; border-radius: inherit; background: #16161A; content: ''; transform: scaleX(0); transform-origin: 0 50%; }
+.chapter[aria-current] .track::after { transform: scaleX(var(--played)); }
+
+@media (max-width: 860px) {
+  .chapters { grid-template-columns: 1fr; gap: 12px; }
+}

@@ -1,16 +1,28 @@
 'use client'
 
-import { useRef, useEffect, useCallback, useState, type DragEvent, type ChangeEvent } from 'react'
+import { useRef, useEffect, useCallback, useState, type ChangeEvent } from 'react'
 import { motion } from 'motion/react'
 import { useEditorStore, selectSvgReady, liveSvgRef } from '@/lib/store/editor'
 import { getPreset } from '@/lib/presets'
-import { animatedElements, clearAnimations, computeCycleDuration, hasMeaningfulGroups } from '@/lib/svg/animate'
+import { animatedElements, clearAnimations, computeCycleDuration, hasMeaningfulGroups, sharpenAtRest } from '@/lib/svg/animate'
+import { listColors, padFrame, paintArtwork, readFrame, readPaints, setFrame, type Frame, type Paint } from '@/lib/svg/artwork'
+import { playbackClock, seekTo } from '@/lib/svg/playback'
 import DOMPurify from 'dompurify'
 import { validateSvgFile, sanitizeSvgClient, normalizeSvgElement, extractLayerInfo } from '@/lib/svg/sanitize'
 import { autoGroupSvg } from '@/lib/svg/autoGroup'
+import layoutStyles from './EditorLayout.module.css'
 import { useToast } from '@/components/ui/Toast'
+import { artworkIdFor } from '@/lib/billing/export-rules'
+import { startAfresh } from '@/lib/projects/session'
+import { beginFile } from '@/lib/store/latest-file'
+import type { SvgLayerInfo } from '@/types'
+import { takeIncomingFile } from '@/lib/store/incoming-file'
 import { applyAnimationPlan } from '@/lib/custom-animation/apply'
-import { buildSceneManifest } from '@/lib/custom-animation/scene'
+import { markNodes } from '@/lib/custom-animation/scene'
+import { partAt, type Part } from '@/lib/custom-animation/parts'
+import { useAiStore } from '@/lib/store/ai'
+import { keepPlacement } from '@/lib/svg/placement'
+import { PartOutlines } from './ai/PartOutlines'
 
 const ZOOM_MIN = 0.1
 const ZOOM_MAX = 1        // Cap at 100% — preview fits the SVG at native size
@@ -35,6 +47,7 @@ export function PreviewStage() {
   const activePresetId = useEditorStore(s => s.activePresetId)
   const customAnimationPlan = useEditorStore(s => s.customAnimationPlan)
   const params         = useEditorStore(s => s.params)
+  const artwork        = useEditorStore(s => s.artwork)
   const isPlaying      = useEditorStore(s => s.isPlaying)
   const restartTick    = useEditorStore(s => s.restartTick)
   const svgReady       = useEditorStore(selectSvgReady)
@@ -45,23 +58,33 @@ export function PreviewStage() {
   const setSvgSource    = useEditorStore(s => s.setSvgSource)
   const setGroupedSource = useEditorStore(s => s.setGroupedSource)
   const setActivePreset = useEditorStore(s => s.setActivePreset)
+  const setArtworkColors  = useEditorStore(s => s.setArtworkColors)
   const setPlaying        = useEditorStore(s => s.setPlaying)
   const setZoom           = useEditorStore(s => s.setZoom)
   const setSvgHasGroups   = useEditorStore(s => s.setSvgHasGroups)
   const svgHasGroups      = useEditorStore(s => s.svgHasGroups)
 
   const [isDragOver,     setIsDragOver]     = useState(false)
-  const dragDepth = useRef(0)
+  /** The artwork's width over its height, for the board behind it. */
+  const [ratio, setRatio] = useState(1)
 
   // Always-current refs so effects and timers avoid stale closures
   const paramsRef          = useRef(params)
   const activePresetIdRef  = useRef(activePresetId)
   const customAnimationPlanRef = useRef(customAnimationPlan)
   const isPlayingRef       = useRef(isPlaying)
+  const artworkRef         = useRef(artwork)
   paramsRef.current        = params
   activePresetIdRef.current = activePresetId
   customAnimationPlanRef.current = customAnimationPlan
   isPlayingRef.current     = isPlaying
+  artworkRef.current       = artwork
+
+  /** Where the file uses which colour, and the frame it came with. */
+  const paintsRef = useRef<Paint[]>([])
+  const frameRef  = useRef<Frame | null>(null)
+  /** The settings the drawing on screen has now. */
+  const shownArtworkRef = useRef<typeof artwork | null>(null)
 
   // Tracks which svgSource string has already been auto-grouped so we never
   // loop: if autoGroupSvg runs and calls setGroupedSource, the effect re-fires with
@@ -96,8 +119,10 @@ export function PreviewStage() {
     const loop = paramsRef.current.loop
     if (loop === 'once') return
 
-    // Includes the return pass of 'bounce' and 'in-out'.
-    const waitMs = computeCycleDuration(svgRef.current)
+    // Includes the return pass of 'bounce' and 'in-out'. After a pause or a drag
+    // along the timeline, only the rest of the play is left to wait for.
+    const played = playbackClock(svgRef.current)?.read() ?? 0
+    const waitMs = Math.max(0, computeCycleDuration(svgRef.current) - played)
 
     loopTimerRef.current = setTimeout(() => {
       if (!svgRef.current || !isPlayingRef.current) return
@@ -124,13 +149,34 @@ export function PreviewStage() {
     }, waitMs)
   }, [clearLoopTimer])
 
+  /** Gives the drawing its padding. */
+  const showFrame = useCallback((svgEl: SVGSVGElement) => {
+    if (!frameRef.current) return
+    const frame = padFrame(frameRef.current, artworkRef.current.padding)
+    setFrame(svgEl, frame)
+    setRatio(frame.width > 0 && frame.height > 0 ? frame.width / frame.height : 1)
+  }, [])
+
   const applyCurrentAnimation = useCallback((svgEl: SVGSVGElement): boolean => {
+    // Presets measure the artwork, so padding must not change what they see.
+    if (frameRef.current) setFrame(svgEl, frameRef.current)
+    try {
+      return startAnimation(svgEl)
+    } finally {
+      showFrame(svgEl)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showFrame])
+
+  const startAnimation = (svgEl: SVGSVGElement): boolean => {
     const customPlan = customAnimationPlanRef.current
     if (customPlan) {
       // Re-injection replaces the DOM, so recreate the deterministic node IDs
       // before applying a plan generated from the same source ordering.
-      buildSceneManifest(svgEl)
+      markNodes(svgEl)
       applyAnimationPlan(svgEl, customPlan, paramsRef.current)
+      keepPlacement(svgEl)
+      sharpenAtRest(svgEl)
       return true
     }
 
@@ -138,8 +184,10 @@ export function PreviewStage() {
     const preset = presetId ? getPreset(presetId) : null
     if (!preset) return false
     preset.apply(svgEl, paramsRef.current)
+    keepPlacement(svgEl)
+    sharpenAtRest(svgEl)
     return true
-  }, [])
+  }
 
   // ── Apply CSS transform directly to the canvas div ───────────
   const applyTransform = useCallback(() => {
@@ -244,7 +292,28 @@ export function PreviewStage() {
     isPanning.current = true
     panStart.current  = { x: e.clientX - view.current.panX, y: e.clientY - view.current.panY }
     if (sectionRef.current) sectionRef.current.style.cursor = 'grabbing'
-  }, [isPanMode])
+  }, [isPanMode, svgReady])
+
+  // ── Choosing parts ────────────────────────────────────────────
+  const [hovered, setHovered] = useState<Part | null>(null)
+  const partUnder = (e: React.MouseEvent, inside?: string) =>
+    svgRef.current && e.target instanceof Element && svgRef.current.contains(e.target) ? partAt(svgRef.current, e.target, inside) : null
+  const canChoose = svgReady && !isPanMode
+
+  const onPartClick = (e: React.MouseEvent) => {
+    // The second click of a double click goes one level in, below.
+    if (!canChoose || isSpaceDown.current || e.detail > 1) return
+    useAiStore.getState().choose(partUnder(e), e.shiftKey || e.metaKey || e.ctrlKey)
+  }
+  const onPartDoubleClick = (e: React.MouseEvent) => {
+    if (!canChoose || isSpaceDown.current) return
+    const part = partUnder(e, useAiStore.getState().parts.at(-1)?.id)
+    if (part) useAiStore.getState().choose(part)
+  }
+  const onPartHover = (e: React.MouseEvent) => {
+    const part = canChoose && !isPanning.current && !isSpaceDown.current ? partUnder(e) : null
+    setHovered(now => (now?.id === part?.id ? now : part))
+  }
 
   const onMouseMove = useCallback((e: React.MouseEvent) => {
     if (!isPanning.current) return
@@ -287,6 +356,8 @@ export function PreviewStage() {
 
     normalizeSvgElement(svgEl)
     svgRef.current = svgEl
+    frameRef.current = readFrame(svgEl)
+    paintsRef.current = readPaints(svgEl)
   }, [toast])
 
   // ── Apply preset ──────────────────────────────────────────────
@@ -322,6 +393,13 @@ export function PreviewStage() {
       }
     }
 
+    if (svgRef.current) {
+      setArtworkColors(listColors(paintsRef.current))
+      paintArtwork(paintsRef.current, artworkRef.current.colors)
+      showFrame(svgRef.current)
+      shownArtworkRef.current = artworkRef.current
+    }
+
     clearLoopTimer()
     if ((!activePresetId && !customAnimationPlan) || !svgRef.current) return
     clearAnimations(svgRef.current)
@@ -343,6 +421,34 @@ export function PreviewStage() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svgSource, activePresetId, customAnimationPlan, params, injectSvg, setPlaying, setSvgHasGroups, applyCurrentAnimation])
+
+  // ── Background, padding and colours ───────────────────────────
+  // Changes the drawing in place and carries on from the same moment. Starting
+  // over would show an empty canvas while someone is picking a colour.
+  useEffect(() => {
+    const svgEl = svgRef.current
+    const before = shownArtworkRef.current
+    if (!svgEl || !before || before === artwork) return
+    shownArtworkRef.current = artwork
+    if (before.padding !== artwork.padding) showFrame(svgEl)
+    if (before.colors === artwork.colors) return
+
+    const clock = playbackClock(svgEl)
+    const at = clock?.read() ?? null
+    // Some presets copy a shape's colour when they start.
+    clearAnimations(svgEl)
+    paintArtwork(paintsRef.current, artwork.colors)
+    if (!clock) return
+    void svgEl.getBoundingClientRect()
+    try {
+      if (!applyCurrentAnimation(svgEl)) return
+    } catch { return /* it was already refused when it was chosen */ }
+    if (!isPlayingRef.current) animatedElements(svgEl).forEach(el => { el.style.animationPlayState = 'paused' })
+    // An exit ends on an empty canvas, which hides the new colour.
+    const ended = at === null || at >= clock.total
+    seekTo(svgEl, !ended ? at : paramsRef.current.direction === 'out' ? 0 : clock.total)
+    if (isPlayingRef.current) scheduleLoop()
+  }, [artwork, applyCurrentAnimation, scheduleLoop, showFrame])
 
   // ── Detect animation completion (once mode only) ───────────────
   // For loop/bounce the JS timer handles restart; for 'once' we stop playback.
@@ -369,7 +475,11 @@ export function PreviewStage() {
     if (!svgRef.current) return
     const els = animatedElements(svgRef.current)
     if (isPlaying) {
-      if (finishedRef.current) {
+      // Dragging the timeline back from the end makes it unfinished again, and
+      // dragging it to the end finishes it.
+      const clock = playbackClock(svgRef.current)
+      const now = clock?.read()
+      if (clock && now !== null && now !== undefined ? now >= clock.total - 1 : finishedRef.current) {
         // The sequence had played to its end — Play means "replay from frame 0".
         finishedRef.current = false
         if ((activePresetIdRef.current || customAnimationPlanRef.current) && svgRef.current) {
@@ -405,7 +515,7 @@ export function PreviewStage() {
   }, [isPlaying, scheduleLoop, clearLoopTimer, applyCurrentAnimation, setPlaying, toast])
 
   // ── Restart button (restartTick increments) ───────────────────
-  // Fires when the user presses the Restart button in ControlsSidebar.
+  // Fires when the user presses the Restart button in Timeline.
   // Does a full clear + re-apply so the animation always starts from frame 0,
   // even when params haven't changed (unlike the loop restart trick above).
   useEffect(() => {
@@ -458,22 +568,28 @@ export function PreviewStage() {
       toast(validation.error!, 'error')
       return
     }
+    const isLatest = beginFile()
     const raw = await file.text()
     const sanitized = await sanitizeSvgClient(raw)
+    const load = (source: string, layers: SvgLayerInfo) => {
+      startAfresh(artworkIdFor(source, file.name))
+      setSvgSource(source, file.name, layers)
+      setActivePreset(null)
+      toast(`${file.name} loaded`, 'success')
+      warnIfHasImages(source)
+    }
 
     // ── Client-side fallback path ─────────────────────────────
     // Used when server validation is unavailable (network error, 413 payload
     // too large from Vercel's 4.5 MB serverless limit, or any 5xx).
     // DOMPurify has already sanitized the SVG above, so this is safe.
     const applyClientSide = () => {
+      if (!isLatest()) return
       const doc = new DOMParser().parseFromString(sanitized, 'image/svg+xml')
       const svgEl = doc.querySelector('svg') as SVGSVGElement | null
       if (svgEl) {
         normalizeSvgElement(svgEl)
-        setSvgSource(sanitized, file.name, extractLayerInfo(svgEl))
-        setActivePreset(null)
-        toast(`${file.name} loaded`, 'success')
-        warnIfHasImages(sanitized)
+        load(sanitized, extractLayerInfo(svgEl))
       }
     }
 
@@ -486,10 +602,7 @@ export function PreviewStage() {
 
       if (res.ok) {
         const data = await res.json()
-        setSvgSource(data.sanitized, file.name, data.layers)
-        setActivePreset(null)
-        toast(`${file.name} loaded`, 'success')
-        warnIfHasImages(data.sanitized)
+        if (isLatest()) load(data.sanitized, data.layers)
         return
       }
 
@@ -512,29 +625,49 @@ export function PreviewStage() {
     }
   }, [toast, setSvgSource, setActivePreset, warnIfHasImages])
 
+  // A file picked on the home screen arrives here.
+  useEffect(() => {
+    const file = takeIncomingFile()
+    if (file) void handleFile(file)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const onInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) handleFile(file)
     e.target.value = ''
   }
 
-  const onDragEnter = (e: DragEvent<HTMLElement>) => {
-    e.preventDefault()
-    dragDepth.current++
-    if (dragDepth.current === 1) setIsDragOver(true)
-  }
-  const onDragLeave = (e: DragEvent<HTMLElement>) => {
-    e.preventDefault()
-    dragDepth.current--
-    if (dragDepth.current === 0) setIsDragOver(false)
-  }
-  const onDrop = (e: DragEvent<HTMLElement>) => {
-    e.preventDefault()
-    dragDepth.current = 0
-    setIsDragOver(false)
-    const file = e.dataTransfer.files[0]
-    if (file) handleFile(file)
-  }
+  // The whole window takes a dropped file. The start card and the panels lie over
+  // the stage, and a file dropped on them would otherwise replace the editor.
+  useEffect(() => {
+    let depth = 0
+    const drag = (by: number) => (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      depth = Math.max(0, depth + by)
+      setIsDragOver(depth > 0)
+    }
+    const onEnter = drag(1), onLeave = drag(-1), onOver = drag(0)
+    const onDrop = (e: DragEvent) => {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      depth = 0
+      setIsDragOver(false)
+      const file = e.dataTransfer.files[0]
+      if (file) void handleFile(file)
+    }
+    window.addEventListener('dragenter', onEnter)
+    window.addEventListener('dragleave', onLeave)
+    window.addEventListener('dragover', onOver)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragenter', onEnter)
+      window.removeEventListener('dragleave', onLeave)
+      window.removeEventListener('dragover', onOver)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [handleFile])
 
   return (
     <section
@@ -544,10 +677,6 @@ export function PreviewStage() {
       onMouseMove={onMouseMove}
       onMouseUp={onMouseUp}
       onMouseLeave={onMouseUp}
-      onDragOver={e => e.preventDefault()}
-      onDragEnter={onDragEnter}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
       style={{
         // Both background and outlineColor transition at the same speed — previously
         // the border snapped on/off while the background faded, creating two-speed feedback.
@@ -561,6 +690,7 @@ export function PreviewStage() {
       {/* ── Zoomable / pannable canvas ────────────────────────── */}
       <div
         ref={canvasRef}
+        className={layoutStyles.canvas}
         style={{
           width: '100%',
           height: '100%',
@@ -568,21 +698,34 @@ export function PreviewStage() {
           willChange: 'transform',
         }}
       >
+        {svgReady && (
+          <div className={layoutStyles.boardArea} aria-hidden="true">
+            <div className={layoutStyles.artboard} data-filled={artwork.background !== null || undefined} style={{ '--ratio': ratio, background: artwork.background ?? undefined } as React.CSSProperties} />
+          </div>
+        )}
         {/* Preview container — always mounted so containerRef is never null
             when the inject useEffect fires after svgSource changes.
             With AnimatePresence mode="wait" the ref would be null during the
             empty-state exit animation, causing silent injection failures.     */}
         <div
           ref={containerRef}
-          className="rf-preview-container flex items-center justify-center"
+          className={`rf-preview-container flex items-center justify-center ${layoutStyles.stage}`}
+          onClick={onPartClick}
+          onDoubleClick={onPartDoubleClick}
+          onMouseMove={onPartHover}
+          onMouseLeave={() => setHovered(null)}
+          data-filled={artwork.background !== null || undefined}
           style={{
-            width: '100%', height: '100%', padding: '100px 48px', overflow: 'hidden',
+            '--ratio': ratio,
+            overflow: 'hidden',
             // pointer-events: auto only when an SVG is loaded and we're not panning
-            cursor: svgReady && !isPanMode ? 'default' : undefined,
-          }}
+            cursor: canChoose ? (hovered ? 'pointer' : 'default') : undefined,
+          } as React.CSSProperties}
         />
 
       </div>
+
+      {canChoose && <PartOutlines hovered={hovered} />}
 
       <input
         ref={fileInputRef}

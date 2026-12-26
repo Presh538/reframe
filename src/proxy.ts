@@ -1,5 +1,6 @@
 import { clerkMiddleware } from '@clerk/nextjs/server'
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server'
+import { reportCrawler } from '@/lib/crawlers'
 import { allowedAppOrigins, isAllowedAppOrigin } from '@/lib/app-origin'
 
 const MAX_SVG_BODY_BYTES = 52 * 1024 * 1024
@@ -54,12 +55,13 @@ const authenticatedProxy = clerkConfigured
   : null
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
+  reportCrawler(request, event)
   return authenticatedProxy ? authenticatedProxy(request, event) : securityProxy(request)
 }
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp4|woff2?)$).*)',
     '/(api|trpc)(.*)',
     '/__clerk/(.*)',
   ],

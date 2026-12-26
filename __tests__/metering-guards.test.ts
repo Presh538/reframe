@@ -56,6 +56,14 @@ describe('metering degradation', () => {
     expect(reserveAiCredit).toHaveBeenCalledWith({ userId: 'user-uuid', idempotencyKey: 'key-2' })
   })
 
+  it('does not let a key that was used before buy another generation', async () => {
+    process.env.DATABASE_URL = 'postgres://example/db'
+    getCurrentAppUser.mockResolvedValue({ id: 'user-uuid' })
+    reserveAiCredit.mockResolvedValue({ operationId: 'op-1', status: 'completed', charged: false })
+
+    await expect(beginAiGeneration(request(), 'key-2')).rejects.toMatchObject({ denial: { status: 409, reason: 'already_used' } })
+  })
+
   it('treats a visitor as a guest when no session exists', async () => {
     process.env.DATABASE_URL = 'postgres://example/db'
     getCurrentAppUser.mockResolvedValue(null)
