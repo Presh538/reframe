@@ -46,6 +46,19 @@ export const DEFAULT_PARAMS: AnimParams = {
   easing: 'ease-in-out',
 }
 
+// ── Artwork settings ──────────────────────────────────────────
+/** Laid over the uploaded file, which itself never changes. */
+export interface ArtworkSettings {
+  /** #rrggbb, or null for transparent */
+  background: string | null
+  /** Space around the artwork, as a percentage of its longer side (0 – 50) */
+  padding: number
+  /** From a colour in the file to the one shown instead, both #rrggbb */
+  colors: Record<string, string>
+}
+
+export const DEFAULT_ARTWORK: ArtworkSettings = { background: null, padding: 0, colors: {} }
+
 // ── Preset ────────────────────────────────────────────────────
 export type PresetCategory = 'Logo' | 'Icon' | 'Illustration' | 'UI' | 'Premium'
 export type ExportFormat = 'gif' | 'webm' | 'lottie' | 'svg' | 'css' | 'embed'
@@ -89,6 +102,10 @@ export interface EditorState {
   customAnimationPlan: import('@/lib/custom-animation/schema').AnimationPlan | null
   /** Tweak params */
   params: AnimParams
+  /** Background, padding and colours */
+  artwork: ArtworkSettings
+  /** The colours in the uploaded file, most used first. Read from the drawing on screen. */
+  artworkColors: string[]
   /** Selected export format */
   format: ExportFormat
   /** Whether the preview animation is playing */

@@ -1,0 +1,85 @@
+/*
+ * Presets on the left, motion on the right, playback along the bottom. The
+ * artwork and the prompt are centred in the space between the two panels.
+ * --left and --right are where that space starts; --head-* are the same for the
+ * cards along the top, which also make room for a folded panel.
+ */
+.layout {
+  --left: calc(var(--panel-w) + var(--gap) * 2);
+  --head-left: var(--left);
+  --right: var(--gap);
+  --head-right: var(--right);
+  --air: clamp(32px, 9vh, 120px);
+  --stage-top: calc(var(--gap) * 2 + 36px + var(--air));
+  /* The bar, the prompt above it, and room to breathe. */
+  --stage-bottom: calc(var(--bar-h) + var(--gap) * 3 + 36px + var(--air));
+  /* Corners below the panels, for Upgrade and help. */
+  --dock-h: 44px;
+  --prompt-room: 16px;
+  --stage-left: calc(var(--left) + 28px);
+  --stage-right: calc(var(--right) + 28px);
+}
+
+.layout[data-presets='closed'] { --left: var(--gap); --head-left: 154px; }
+.layout:is([data-presets='closed'], [data-motion='closed']) { --prompt-room: 104px; }
+.layout[data-presets='closed'] { --prompt-room: 200px; }
+.layout[data-motion='open'] { --right: calc(var(--motion-w) + var(--gap) * 2); --export-w: calc(var(--motion-w) - 14px); }
+.layout[data-motion='closed'] { --head-right: calc(36px + var(--gap) * 2); }
+
+.presets,
+.motion {
+  position: absolute;
+  top: var(--gap);
+  /* Leaves the corners below free for Upgrade and help. */
+  bottom: calc(var(--bar-h) + var(--gap) * 3 + var(--dock-h));
+  z-index: 32;
+  pointer-events: none;
+}
+
+.presets { left: var(--gap); width: var(--panel-w); }
+.motion { right: var(--gap); width: var(--motion-w); }
+.layout[data-presets='closed'] .presets,
+.layout[data-motion='closed'] .motion { width: auto; }
+
+.stage {
+  position: absolute;
+  /* What `currentColor` is in the exported file, in either theme. */
+  color: #000;
+  inset: 0;
+  padding: var(--stage-top) var(--stage-right) var(--stage-bottom) var(--stage-left);
+}
+
+/* With a background, the board is exactly what gets exported: nothing shows past it. */
+.canvas { container-type: size; }
+.stage[data-filled] {
+  --room-w: calc(100cqw - var(--stage-left) - var(--stage-right));
+  --room-h: calc(100cqh - var(--stage-top) - var(--stage-bottom));
+  --side: calc((var(--room-w) - min(var(--room-w), var(--room-h) * var(--ratio))) / 2);
+  --ends: calc((var(--room-h) - min(var(--room-h), var(--room-w) / var(--ratio))) / 2);
+  clip-path: inset(calc(var(--stage-top) + var(--ends)) calc(var(--stage-right) + var(--side)) calc(var(--stage-bottom) + var(--ends)) calc(var(--stage-left) + var(--side)));
+}
+
+/* The board is the artwork's own shape and a little larger, whatever fits. */
+.boardArea {
+  position: absolute;
+  inset: var(--stage-top) var(--stage-right) var(--stage-bottom) var(--stage-left);
+  container-type: size;
+}
+
+.artboard {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(min(100cqw, 100cqh * var(--ratio)) + 40px);
+  height: calc(min(100cqh, 100cqw / var(--ratio)) + 40px);
+  border-radius: 6px;
+  background: var(--art-bg);
+}
+
+/* A chosen background is part of the export, so it ends where the export does. */
+.artboard[data-filled] { width: min(100cqw, 100cqh * var(--ratio)); height: min(100cqh, 100cqw / var(--ratio)); border-radius: 0; }
+
+.prompt { container-type: inline-size; position: absolute; inset: 0 var(--right) 0 var(--left); pointer-events: none; }
+
+.help { position: absolute; right: var(--gap); bottom: calc(var(--bar-h) + var(--gap) * 2); }

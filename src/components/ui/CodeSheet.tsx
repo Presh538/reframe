@@ -1,5 +1,7 @@
 'use client'
 
+import { CheckIcon, CodeIcon, CopyIcon } from '@phosphor-icons/react/ssr'
+import { Button, CloseButton } from '@/components/ui/Button'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
@@ -88,7 +90,7 @@ export function CodeSheet({ code, title = 'Embed Code', onClose }: CodeSheetProp
             flexShrink: 0,
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <CodeIcon />
+              <CodeIcon size={16} aria-hidden="true" />
               <span style={{
                 fontFamily: 'var(--font-geist-sans), sans-serif',
                 fontWeight: 600, fontSize: 14, color: '#111', lineHeight: '20px',
@@ -96,41 +98,14 @@ export function CodeSheet({ code, title = 'Embed Code', onClose }: CodeSheetProp
                 {title}
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div data-buttons="inherit" style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#111' }}>
               {/* Copy button */}
-              <motion.button
-                onClick={handleCopy}
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  padding: '5px 14px',
-                  borderRadius: 34,
-                  background: copied ? '#00c945' : '#3f37c9',
-                  border: 'none', cursor: 'pointer',
-                  fontFamily: 'var(--font-geist-sans), sans-serif',
-                  fontWeight: 500, fontSize: 13, color: 'white',
-                  transition: 'background 0.18s',
-                  lineHeight: '20px',
-                }}
-              >
-                {copied ? <CheckIcon /> : <CopyIcon />}
-                {copied ? 'Copied!' : 'Copy'}
-              </motion.button>
+              <Button onClick={handleCopy}>
+                {copied ? <CheckIcon size={14} aria-hidden="true" /> : <CopyIcon size={14} aria-hidden="true" />}
+                {copied ? 'Copied' : 'Copy'}
+              </Button>
               {/* Close button */}
-              <button
-                onClick={onClose}
-                style={{
-                  width: 28, height: 28, borderRadius: '50%',
-                  background: 'rgba(0,0,0,0.06)', border: 'none',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  transition: 'background 0.12s',
-                }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.12)')}
-                onMouseLeave={e => (e.currentTarget.style.background = 'rgba(0,0,0,0.06)')}
-              >
-                <CloseIcon />
-              </button>
+              <CloseButton onClick={onClose} />
             </div>
           </div>
 
@@ -178,42 +153,5 @@ export function CodeSheet({ code, title = 'Embed Code', onClose }: CodeSheetProp
       </motion.div>
     ,
     document.body,
-  )
-}
-
-// ── Icons ──────────────────────────────────────────────────────
-
-function CodeIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <path d="M5 4L1 8L5 12" stroke="#3f37c9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M11 4L15 8L11 12" stroke="#3f37c9" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-      <path d="M9.5 2.5L6.5 13.5" stroke="#3f37c9" strokeWidth="1.5" strokeLinecap="round"/>
-    </svg>
-  )
-}
-
-function CopyIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-      <rect x="4" y="4" width="8" height="8" rx="1.5" stroke="white" strokeWidth="1.4"/>
-      <path d="M2 10V3C2 2.44772 2.44772 2 3 2H10" stroke="white" strokeWidth="1.4" strokeLinecap="round"/>
-    </svg>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-      <path d="M2.5 7L5.5 10L11.5 4" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-    </svg>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-      <path d="M1.5 1.5L8.5 8.5M8.5 1.5L1.5 8.5" stroke="#666" strokeWidth="1.4" strokeLinecap="round"/>
-    </svg>
   )
 }

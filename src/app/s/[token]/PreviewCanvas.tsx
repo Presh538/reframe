@@ -10,6 +10,7 @@
  * DOMPurify is configured to preserve them while stripping everything dangerous.
  */
 
+import { buttonClass } from '@/components/ui/Button'
 import { useEffect, useRef } from 'react'
 import DOMPurify             from 'dompurify'
 import { trackSharePreviewViewed } from '@/lib/analytics'
@@ -45,12 +46,16 @@ export function PreviewCanvas({ svg, error }: Props) {
     const clean = DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },
       ADD_TAGS:     ['style'],
+      // A page on our address must not lead people to someone else's.
+      FORBID_TAGS:  ['a'],
       ADD_ATTR:     ['style', 'data-rf', 'data-rf-anim', 'data-rf-delay'],
     })
 
-    container.innerHTML = clean
+    // Its own root, so styles inside the artwork cannot restyle this page.
+    const root = container.shadowRoot ?? container.attachShadow({ mode: 'open' })
+    root.innerHTML = clean
 
-    const svgEl = container.querySelector('svg')
+    const svgEl = root.querySelector('svg')
     if (!svgEl) return
 
     // ── Resume paused animations ──────────────────────────────────
@@ -100,23 +105,7 @@ export function PreviewCanvas({ svg, error }: Props) {
           <p style={{ ...f, fontSize: 16, color: 'rgba(255,255,255,0.45)', margin: '0 0 20px', lineHeight: 1.5 }}>
             {error}
           </p>
-          <a
-            href="/"
-            style={{
-              ...f,
-              display:      'inline-block',
-              padding:      '10px 24px',
-              borderRadius: 40,
-              background:   '#D06523',
-              color:        '#fff',
-              fontSize:     14,
-              fontWeight:   500,
-              textDecoration: 'none',
-              letterSpacing:  0.028,
-            }}
-          >
-            Animate your own SVG →
-          </a>
+          <a href="/" className={buttonClass({ variant: 'primary' })}>Animate your own SVG</a>
         </div>
       ) : (
         /* ── SVG canvas ──────────────────────────────────────────── */
@@ -133,6 +122,8 @@ export function PreviewCanvas({ svg, error }: Props) {
               justifyContent: 'center',
               padding:        48,
               boxSizing:      'border-box',
+              // Nothing in the artwork can be drawn over the rest of the page.
+              contain:        'paint',
             }}
           />
 

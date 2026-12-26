@@ -1,6 +1,12 @@
 
 
 const nextConfig = {
+  // The development badge covers the editor's Play button. Errors still show.
+  devIndicators: false,
+
+  // Load only the icons in use, which keeps `next dev` quick.
+  experimental: { optimizePackageImports: ['@phosphor-icons/react/ssr'] },
+
   // Strict mode catches subtle bugs early
   reactStrictMode: true,
 
@@ -16,6 +22,14 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
     NEXT_PUBLIC_APP_NAME: 'The Reframe',
+  },
+
+  // The editor was at `/` until the homepage took its place. Open checkouts
+  // return there, and saved-project links may be bookmarked.
+  async redirects() {
+    return ['billing', 'project'].map(key => ({
+      source: '/', has: [{ type: 'query', key }], destination: '/editor', permanent: false,
+    }))
   },
 
   // Route PostHog ingestion through the app's own domain so the browser CSP

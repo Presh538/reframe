@@ -5,9 +5,9 @@
 ## What Reframe does
 
 - **AI animation prompts**: Type how you want your SVG to move in plain English (e.g. "make the logo bounce in slowly", "gentle floating loop", "draw the icon on, then fill") and Reframe's AI selects and tunes the animation automatically.
-- **35 animation styles**: Entrance, loop, and emphasis animations across Logo, Icon, Illustration, and UI categories. The AI chooses from all 35; the editor offers 6 of them as one-click presets.
+- **35 animation styles**: Entrance, loop, and emphasis animations across Logo, Icon, Illustration, and UI categories. Pick any of them with one click, or let the AI build motion for your artwork.
 - **Fine control**: Adjust speed, easing, delay, loop mode, direction, and which elements animate (all elements, groups, or paths).
-- **Export**: Animated SVG (the original format, keyframes included), GIF (with transparent background), WebM video, and Lottie JSON — with adjustable quality and frame rate. CSS export is coming soon.
+- **Export**: Animated SVG (the original format, keyframes included), GIF (with transparent background), WebM video, and Lottie JSON — with adjustable quality and frame rate.
 - **Share**: Generate a shareable link to a live preview of any animation.
 
 ## Lottie export details
@@ -15,7 +15,7 @@
 - Format: standard Lottie JSON, version 5.7.4, one shape layer per animated element.
 - Converted: path, rect, circle, ellipse, polygon, polyline and line shapes, with fill and stroke colours.
 - Motion: opacity, position, scale and rotation, sampled at 30 fps.
-- Not converted yet: stroke drawing, clip wipes, blur/glow filters, colour changes and skew. The motion is kept but the effect is lost. Live text, embedded images, masks and clipping are left out, and gradients become one flat colour. The export dialog lists what a file would lose before download. Animated SVG export keeps all of these.
+- Not converted yet: stroke drawing, clip wipes, blur/glow filters, colour changes and skew. The motion is kept but the effect is lost. Live text, embedded images, masks and clipping are left out. Linear and radial gradients are kept; repeating ones become one flat colour. The export dialog lists what a file would lose before download. Animated SVG export keeps all of these.
 - Not supported as input yet: embedded bitmap images (<image>) and SVGs that already contain SMIL animation. Export the artwork as plain vector shapes.
 - Maximum upload size: 50 MB.
 
@@ -40,8 +40,11 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 - **How do I animate an SVG with AI?** Upload your SVG to Reframe, type a description of the motion in the AI prompt bar, and the AI applies a matching animation you can fine-tune and export.
 - **Is Reframe free?** Animating is free and needs no account. A free account includes 3 clean exports a month in any format: GIF, WebM, Lottie or animated SVG. For more, a $9 Project Pass covers one artwork for 30 days and Pro at $12 a month covers everything.
 - **How do I make a Lottie file without After Effects?** Upload an SVG to Reframe, animate it with an AI prompt or a preset, and export Lottie JSON. No After Effects or Bodymovin plugin is involved.
-- **Is my SVG stored?** No. Files are checked and cleaned for safety when opened (on Reframe's server for most files, in the browser for very large ones), and no copy is kept. AI prompts send the prompt text and a summary of the file's layers, not the file.
+- **Is my SVG stored?** Not unless you ask. Signed-in users' projects are saved to their account, and a share link keeps its animation for 7 days. Otherwise files are checked and cleaned for safety when opened (on Reframe's server for most files, in the browser for very large ones), and no copy is kept. AI prompts send the prompt, the last few prompts for the same artwork, the current animation and a summary of the file's layers and colours, not the file.
+- **Can I animate only one part of an SVG?** Yes. Click the part on the artwork and say what it should do; the rest keeps moving as it did. It works best when the SVG keeps its shapes separate.
+- **Which export format should I use?** Animated SVG for web pages, Lottie for apps with a Lottie player, GIF for email, chat and slides, WebM where video plays. In a test of four simple animations exported from Reframe (26 Dec 2026), animated SVG files were 2.9 to 5.2 KB, Lottie 13 to 19 KB, GIF 717 to 1,715 KB and WebM 134 to 2,143 KB.
 - **Can I use Reframe animations commercially?** Yes. Users keep all rights to the SVGs they upload and the animations they create, including for commercial work, client projects and products, provided they have the rights to the original SVG. Reframe claims no ownership and requires no credit (Terms of Service, section 5).
+- **Can I animate a Figma design?** Yes. Export it from Figma as SVG with “Include id attribute” on, open it in Reframe and describe the motion using your layer names. There is no Figma plugin.
 - **Does it require code or After Effects?** No. Reframe is a no-code, browser-based tool.
 
 ## How Reframe compares (checked 23 Nov 2026)
@@ -50,15 +53,32 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 - **Lottie Creator (LottieFiles):** a Lottie timeline editor that also edits existing Lottie and dotLottie files. Free exports are capped; paid plans unlock unlimited exports. Reframe starts from an SVG instead; a free account includes 3 clean exports a month. https://reframeo.com/reframe-vs-lottie-creator
 - **Jitter:** a motion design canvas for product videos, with Figma import. It doesn't export animated SVG. Reframe animates an existing SVG and exports animated SVG or Lottie. https://reframeo.com/reframe-vs-jitter
 
-## Links
+## Product
 
-- Home / app: https://reframeo.com
-- Animate SVG with AI: https://reframeo.com/animate-svg-with-ai
-- SVG to GIF: https://reframeo.com/svg-to-gif
-- SVG to Lottie: https://reframeo.com/svg-to-lottie
-- Free SVG animator: https://reframeo.com/free-svg-animator
-- Animated SVG logo: https://reframeo.com/animated-svg-logo
-- SVG loading animation: https://reframeo.com/svg-loading-animation
-- Animate an SVG icon: https://reframeo.com/animate-svg-icon
-- Guide, using a Lottie file in React (lottie-react v3): https://reframeo.com/lottie-react
-- Sitemap: https://reframeo.com/sitemap.xml
+- [Home](https://reframeo.com): what Reframe does, a 35-second film, styles, formats and pricing
+- [Editor](https://reframeo.com/editor): open an SVG and animate it, no account needed
+- [Film](https://reframeo.com/film/reframe-editor.mp4): 35 seconds of animating an SVG with AI
+
+## Guides
+
+- [Animate an SVG with AI](https://reframeo.com/animate-svg-with-ai): describe the motion in plain English
+- [Animated SVG logo](https://reframeo.com/animated-svg-logo): which motion suits a wordmark, symbol or badge
+- [Animate an SVG icon](https://reframeo.com/animate-svg-icon): motion for buttons, alerts and empty states
+- [SVG loading animation](https://reframeo.com/svg-loading-animation): loaders and spinners
+- [Animate a Figma design](https://reframeo.com/animate-figma-svg): the Figma export settings that matter, and when to use Figma Motion instead
+- [Free SVG animator](https://reframeo.com/free-svg-animator): what is free and what needs an account
+- [SVG to GIF](https://reframeo.com/svg-to-gif): quality, frame rate and transparent backgrounds
+- [SVG to Lottie](https://reframeo.com/svg-to-lottie): what carries over to Lottie JSON and what doesn’t
+- [Animated SVG vs Lottie vs GIF vs WebM](https://reframeo.com/animated-svg-vs-lottie-vs-gif): the same four animations measured in every format
+- [Lottie in React](https://reframeo.com/lottie-react): lottie-react v3 guide with code
+
+## Comparisons
+
+- [Reframe vs SVGator](https://reframeo.com/reframe-vs-svgator): a full timeline editor against a prompt
+- [Reframe vs Lottie Creator](https://reframeo.com/reframe-vs-lottie-creator): a Lottie editor against SVG in, Lottie out
+- [Reframe vs Jitter](https://reframeo.com/reframe-vs-jitter): a motion design canvas against animating one SVG
+
+## Optional
+
+- [Terms of Service](https://reframeo.com/terms): commercial use and refunds
+- [Privacy Policy](https://reframeo.com/privacy): what is stored and for how long

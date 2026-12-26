@@ -16,7 +16,7 @@ export const premiumPresets: Preset[] = [
         @keyframes rf-type { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0% 0 0) } }
       `)
       B.targets(el, p.scope).forEach((e, i) => {
-        const delay = p.delay + i * 0.2
+        const delay = p.delay + (i * 0.2) / p.speed
         B.anim(e, `rf-type ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both steps(20, end)`, delay)
       })
     },
@@ -38,7 +38,7 @@ export const premiumPresets: Preset[] = [
       `)
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'top center'
-        const delay = p.delay + i * 0.1
+        const delay = p.delay + (i * 0.1) / p.speed
         const kf = p.direction === 'out' ? 'rf-eu-out' : 'rf-eu-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.34,1.56,.64,1)`, delay)
       })
@@ -107,7 +107,7 @@ export const premiumPresets: Preset[] = [
       `)
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
-        const delay = p.delay + i * 0.09
+        const delay = p.delay + (i * 0.09) / p.speed
         const kf = p.direction === 'out' ? 'rf-hue-out' : 'rf-hue-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })

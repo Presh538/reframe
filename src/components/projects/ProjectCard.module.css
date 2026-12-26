@@ -1,0 +1,112 @@
+.card { min-width: 0; list-style: none; }
+
+.preview {
+  display: block;
+  aspect-ratio: 4 / 3;
+  padding: 13%;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--ui-tile);
+  background-image: radial-gradient(circle, var(--ui-line) 1px, transparent 1px);
+  background-size: 18px 18px;
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  transition: box-shadow 0.15s, background-color 0.15s;
+}
+
+.card:hover .preview {
+  background-color: var(--ui-tile-hover);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-text) 22%, transparent);
+}
+
+/* Dark artwork would vanish on the dark card. */
+.preview[data-tone='dark'],
+.card:hover .preview[data-tone='dark'] {
+  background-color: #f1f1f2;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.1) 1px, transparent 1px);
+}
+
+/* White artwork would vanish on the light one. */
+.preview[data-tone='light'],
+.card:hover .preview[data-tone='light'] {
+  background-color: #161616;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+}
+
+.preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.text { flex: 1; min-width: 0; }
+
+.name {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  margin: 1px 0 0;
+  color: var(--ui-text-soft);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.rename {
+  display: block;
+  width: calc(100% + 6px);
+  height: 20px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+  background: var(--ui-field);
+  box-shadow: 0 0 0 1.5px var(--accent);
+  color: var(--ui-text);
+  font: 500 13px/20px var(--font-geist-sans), sans-serif;
+}
+
+.menuWrap { position: relative; flex-shrink: 0; }
+
+.menu {
+  position: absolute;
+  top: 34px;
+  right: 0;
+  z-index: 10;
+  min-width: 148px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--ui-popover);
+  box-shadow: var(--ui-popover-shadow);
+}
+
+.menuItem {
+  display: block;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--btn-radius);
+  background: transparent;
+  color: var(--ui-text);
+  font: 500 12px/18px var(--font-geist-sans), sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover,
+.menuItem:focus { outline: none; background: var(--ui-hover); }
+
+@media (prefers-reduced-motion: reduce) {
+  .preview { transition: none; }
+}

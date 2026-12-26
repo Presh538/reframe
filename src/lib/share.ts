@@ -51,14 +51,20 @@ function gzipDecompress(data: Uint8Array): string {
 // Mirrors src/app/api/validate-svg/route.ts. Sanitization happens both
 // here (server) and in PreviewCanvas (DOMPurify) — defense in depth.
 const FORBIDDEN_ELEMENTS = /<(script|foreignObject|iframe|embed|object|link|image|feImage|animate|set|animateTransform|animateMotion)[\s>/]/gi
-const FORBIDDEN_ATTRS    = /\s(on\w+|javascript:)/gi
-const EXTERNAL_REFS      = /\s(href|src|xlink:href)\s*=\s*["'](?!#|data:image\/(png|jpeg|gif|webp))/gi
+// Only names followed by "=": without that, the word "one" in a text layer
+// was taken for an event handler and cut out of the shared artwork.
+const FORBIDDEN_ATTRS    = /\s(on\w+(?=\s*=)|javascript:)/gi
+// With or without quotes, and after a slash as well as a space.
+const EXTERNAL_REFS      = /[\s/](href|src|xlink:href)\s*=\s*(?!\s|["']?(?:#|data:image\/(?:png|jpeg|gif|webp)))/gi
+/** A shared drawing must not be able to send people to another site. */
+const LINKS              = /<\/?a(?=[\s>/])[^>]*>/gi
 
-function serverSanitize(svg: string): string {
+export function serverSanitize(svg: string): string {
   FORBIDDEN_ELEMENTS.lastIndex = 0
   FORBIDDEN_ATTRS.lastIndex    = 0
   EXTERNAL_REFS.lastIndex      = 0
   return svg
+    .replace(LINKS,             '')
     .replace(FORBIDDEN_ELEMENTS, '<!-- removed -->')
     .replace(FORBIDDEN_ATTRS,    ' data-removed-attr')
     .replace(EXTERNAL_REFS,      ' data-href-removed ')

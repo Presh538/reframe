@@ -8,7 +8,7 @@
 
 import { triggerDownload } from './css'
 import { getPreset } from '@/lib/presets'
-import { liveSvgRef } from '@/lib/store/editor'
+import { liveSvgRef, useEditorStore } from '@/lib/store/editor'
 import { trackExportCompleted, trackExportFailed } from '@/lib/analytics'
 import type { ExportFormat, AnimParams, Preset } from '@/types'
 import type { AnimationPlan } from '@/lib/custom-animation/schema'
@@ -71,20 +71,21 @@ export async function runExport({
     return
   }
 
+  const { background } = useEditorStore.getState().artwork
   const startMs = Date.now()
 
   try {
     if (format === 'gif') {
       const { exportGif } = await import('./gif')
-      const blob = await exportGif({ svgEl, onProgress, quality, fps, watermark })
+      const blob = await exportGif({ svgEl, onProgress, quality, fps, watermark, background: background ?? undefined })
       triggerDownload(blob, `reframe-${animation.id}.gif`)
-      onSuccess('GIF downloaded ✓')
+      onSuccess('GIF downloaded')
 
     } else if (format === 'webm') {
       const { exportWebm } = await import('./webm')
-      const blob = await exportWebm({ svgEl, onProgress, quality, fps, watermark })
+      const blob = await exportWebm({ svgEl, onProgress, quality, fps, watermark, background: background ?? undefined })
       triggerDownload(blob, `reframe-${animation.id}.webm`)
-      onSuccess('WebM downloaded ✓')
+      onSuccess('WebM downloaded')
 
     } else if (format === 'css') {
       const { exportCss, downloadText } = await import('./css')
@@ -94,17 +95,17 @@ export async function runExport({
 
     } else if (format === 'lottie') {
       const { exportLottie } = await import('./lottie')
-      exportLottie(svgEl, animation, params)
+      exportLottie(svgEl, animation, params, background)
       onSuccess('Lottie exported ✓')
 
     } else if (format === 'svg') {
       const { exportAnimatedSvg } = await import('./svg')
-      exportAnimatedSvg(svgEl, animation.id, params.loop !== 'once')
+      exportAnimatedSvg(svgEl, animation.id, params.loop !== 'once', background)
       onSuccess('SVG exported ✓')
 
     } else if (format === 'embed') {
       const { generateEmbedHtml } = await import('./embed')
-      const html = generateEmbedHtml(svgEl, animation.name)
+      const html = generateEmbedHtml(svgEl, animation.name, background)
       if (onEmbedCode) {
         onEmbedCode(html)
       } else {

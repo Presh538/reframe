@@ -1,5 +1,5 @@
 import { cycleKeyframes, parseKeyframes, reverseEasing } from '@/lib/export/loop'
-import { appendShape, decompose, describeLottieLosses, svgDToLottieBeziers, toLottieOrder, tokenizePath, type ShapeRun } from '@/lib/export/lottie'
+import { appendShape, decompose, describeLottieLosses, gradientValues, placeGradient, svgDToLottieBeziers, toLottieOrder, tokenizePath, type ShapeRun } from '@/lib/export/lottie'
 import { animationDirection, iterationCount } from '@/lib/svg/animate'
 import { DEFAULT_PARAMS } from '@/types'
 
@@ -121,11 +121,48 @@ describe('Lottie export warning', () => {
   it('lists lost artwork and the preset effect together', () => {
     expect(describeLottieLosses({ missing: ['text', 'images'], flatGradients: true }, 'skew-reveal')).toBe(
       'Lottie will leave out text, images and this preset’s main effect. '
-      + 'Gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
+      + 'Some gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
   })
 
   it('warns about flat gradients on their own', () => {
     expect(describeLottieLosses({ missing: [], flatGradients: true }, null)).toBe(
-      'Gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
+      'Some gradients become one flat colour in Lottie. Export animated SVG to keep everything.')
+  })
+})
+
+describe('Gradients in Lottie', () => {
+  const stops = (last = 1): Parameters<typeof gradientValues>[0] => [{ offset: 0, color: [1, 0, 0, 1] }, { offset: 1, color: [0, 0, 1, last] }]
+  const close = (point: number[], expected: number[]) => point.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 6))
+
+  it('lists the colours, and how solid they are only when it matters', () => {
+    expect(gradientValues(stops())).toEqual({ p: 2, k: { a: 0, k: [0, 1, 0, 0, 1, 0, 0, 1] } })
+    expect(gradientValues(stops(0.5)).k.k).toEqual([0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0.5])
+  })
+
+  it('moves and scales a linear gradient with its shape', () => {
+    const { start, end } = placeGradient(false, [0, 0, 1, 0], 0, [200, 0, 0, 50, 10, 20], stops())!
+    close(start, [10, 20]); close(end, [210, 20])
+  })
+
+  it('keeps the bands of a diagonal gradient in place on a wide shape', () => {
+    // Corner to corner on a square, stretched to 200 by 50. The middle band runs between the other two corners.
+    const { start, end } = placeGradient(false, [0, 0, 1, 1], 0, [200, 0, 0, 50, 0, 0], stops())!
+    const at = ([x, y]: number[]) => ((x - start[0]) * (end[0] - start[0]) + (y - start[1]) * (end[1] - start[1])) / ((end[0] - start[0]) ** 2 + (end[1] - start[1]) ** 2)
+    expect(at([200, 0])).toBeCloseTo(0.5, 6)
+    expect(at([0, 50])).toBeCloseTo(0.5, 6)
+    expect(at([200, 50])).toBeCloseTo(1, 6)
+  })
+
+  it('writes a round radial gradient in place, and a stretched one in its own units', () => {
+    const round = placeGradient(true, [0.5, 0.5, 0.5, 0.5], 0.5, [100, 0, 0, 100, 0, 0], stops())!
+    expect(round.space).toBeNull()
+    close(round.start, [50, 50]); close(round.end, [100, 50])
+    expect(placeGradient(true, [0.5, 0.5, 0.5, 0.5], 0.5, [200, 0, 0, 50, 0, 0], stops())!.space).toEqual([200, 0, 0, 50, 0, 0])
+  })
+
+  it('points the highlight at the focus', () => {
+    const { highlight } = placeGradient(true, [0.5, 0.5, 0.5, 0.25], 0.5, [100, 0, 0, 100, 0, 0], stops())!
+    expect(highlight.length).toBeCloseTo(50, 6)
+    expect(highlight.angle).toBeCloseTo(-90, 6)
   })
 })

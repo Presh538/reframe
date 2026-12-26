@@ -74,7 +74,7 @@ async function incrementWithin(key: string, windowSeconds: number): Promise<numb
 }
 
 export type GuestTrialResult =
-  | { allowed: true; remaining: number; setCookie: string | null }
+  | { allowed: true; remaining: number; setCookie: string | null; key: string | null }
   | { allowed: false; reason: 'guest_allowance_exhausted' | 'network_allowance_exhausted' }
 
 /**
@@ -86,7 +86,7 @@ export type GuestTrialResult =
 export async function consumeGuestAiTrial(request: Request): Promise<GuestTrialResult> {
   if (!getRedis()) {
     if (process.env.NODE_ENV === 'production') throw new GuestTrialUnavailableError()
-    return { allowed: true, remaining: ALLOWANCE.guestAiPerWindow - 1, setCookie: null }
+    return { allowed: true, remaining: ALLOWANCE.guestAiPerWindow - 1, setCookie: null, key: null }
   }
 
   const store = await cookies()
@@ -104,8 +104,9 @@ export async function consumeGuestAiTrial(request: Request): Promise<GuestTrialR
     return { allowed: false, reason: 'network_allowance_exhausted' }
   }
 
+  const key = `reframe:guest:id:${sign(id)}`
   const guestCount = await incrementWithin(
-    `reframe:guest:id:${sign(id)}`,
+    key,
     ALLOWANCE.guestWindowSeconds,
   )
   if (guestCount > ALLOWANCE.guestAiPerWindow) {
@@ -116,7 +117,19 @@ export async function consumeGuestAiTrial(request: Request): Promise<GuestTrialR
     allowed: true,
     remaining: Math.max(0, ALLOWANCE.guestAiPerWindow - guestCount),
     setCookie,
+    key,
   }
+}
+
+/**
+ * Gives a visitor back a generation that came to nothing. The network counter
+ * keeps it, so failing on purpose is not a way to more model calls.
+ */
+export async function restoreGuestAiTrial(key: string | null): Promise<void> {
+  const redis = getRedis()
+  if (!redis || !key) return
+  // Below zero means the day ran out in between, leaving a count with no end.
+  if (await redis.decr(key) < 0) await redis.del(key)
 }
 
 /** Applies the guest identifier to the response when one was just issued. */

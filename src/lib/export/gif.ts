@@ -204,7 +204,7 @@ export async function exportGif(opts: GifExportOptions): Promise<Blob> {
 
   onProgress?.(70)
 
-  const blob = await encodeGif(frames, frameDelay, W, H, transparent, gifQuality, (p) => {
+  const blob = await encodeGif(frames, frameDelay, W, H, transparent ? null : background, gifQuality, (p) => {
     onProgress?.(70 + Math.round(p * 30))
   })
 
@@ -343,25 +343,43 @@ function applyChromaKey(canvas: HTMLCanvasElement): void {
 }
 
 /**
+ * The pixels that are not `color`. It has its own place in the palette, and
+ * mostly empty frames would otherwise spend the palette on it and leave
+ * gradients in the artwork with visible steps.
+ */
+function withoutColor({ data, width, height }: ImageData, color: number): Pick<ImageData, 'data' | 'width' | 'height'> {
+  const kept = new Uint8ClampedArray(data.length)
+  let length = 0
+  for (let i = 0; i < data.length; i += 4) {
+    if (((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]) === color) continue
+    kept.set(data.subarray(i, i + 4), length)
+    length += 4
+  }
+  const rows = Math.floor(length / 4 / width)
+  // Too little artwork to learn from.
+  return rows < 4 ? { data, width, height } : { data: kept.slice(0, rows * width * 4), width, height: rows }
+}
+
+/**
  * Encodes captured canvas frames into a GIF Blob.
  *
- * For transparent exports a composite global palette is built from up to
- * 4 evenly-spaced sample frames tiled into one canvas. Running NeuQuant
- * over combined pixels gives a palette that represents the full animation
+ * A composite global palette is built from up to 16 evenly-spaced sample
+ * frames tiled into one canvas. Running NeuQuant over combined pixels gives a palette that represents the full animation
  * colour space, not just a single frame. Magenta (#FF00FF) is then injected
  * at index 255 before the palette is locked, guaranteeing that
  * setTransparent(CHROMA_KEY_NUM) finds an exact-distance-0 match — no luck
  * needed.
  *
- * For solid-background exports standard per-frame NeuQuant (quality 10) is
- * used; no transparency handling is required.
+ * With a solid background, that colour takes the place of magenta, so a brand
+ * colour comes out exactly as it was chosen.
  */
 async function encodeGif(
   frames: HTMLCanvasElement[],
   delay: number,
   W: number,
   H: number,
-  transparent: boolean,
+  /** The solid background, or null for a transparent GIF. */
+  background: string | null,
   quality: number,
   onProgress?: (pct: number) => void,
 ): Promise<Blob> {
@@ -372,77 +390,77 @@ async function encodeGif(
   encoder.writeHeader()
   encoder.setRepeat(0)
   encoder.setDelay(delay)
-  if (transparent) {
-    // Build a representative palette by tiling multiple evenly-spaced frames
-    // into a single composite canvas, then running NeuQuant once over all of
-    // them. Spatial layout doesn't affect quality — NeuQuant only sees colours.
-    //
-    // Why multiple frames instead of just the mid-frame?
-    //   A single-frame palette misses colours that are vivid in other parts of
-    //   the animation. Blues, greens, etc. that peak at frame 3 but are muted
-    //   at frame 12 (mid) won't get palette entries → they map to the nearest
-    //   neighbour → colour shift in the exported GIF.
-    //
-    // Why not per-frame NeuQuant + setTransparent?
-    //   setTransparent calls findClosest(magenta, used=true). "used=true" means
-    //   it only searches entries NeuQuant actually assigned pixels to. If the
-    //   nearest palette entry to magenta isn't marked "used" (reproducible edge
-    //   case), findClosest silently returns index 0 — wrong colour becomes
-    //   "transparent" and magenta stays solid.
-    //
-    // With a composite palette + magenta guaranteed at index 255:
-    //   findClosest(0xFF00FF) finds index 255 with distance=0. No luck needed.
+  // Build a representative palette by tiling multiple evenly-spaced frames
+  // into a single composite canvas, then running NeuQuant once over all of
+  // them. Spatial layout doesn't affect quality — NeuQuant only sees colours.
+  //
+  // Why multiple frames instead of just the mid-frame?
+  //   A single-frame palette misses colours that are vivid in other parts of
+  //   the animation. Blues, greens, etc. that peak at frame 3 but are muted
+  //   at frame 12 (mid) won't get palette entries → they map to the nearest
+  //   neighbour → colour shift in the exported GIF.
+  //
+  // Why not per-frame NeuQuant + setTransparent?
+  //   setTransparent calls findClosest(magenta, used=true). "used=true" means
+  //   it only searches entries NeuQuant actually assigned pixels to. If the
+  //   nearest palette entry to magenta isn't marked "used" (reproducible edge
+  //   case), findClosest silently returns index 0 — wrong colour becomes
+  //   "transparent" and magenta stays solid.
+  //
+  // With a composite palette + magenta guaranteed at index 255:
+  //   findClosest(0xFF00FF) finds index 255 with distance=0. No luck needed.
 
-    // Pick up to 4 evenly-spaced sample frames; always include the last frame
-    // so late-appearing colours are represented.
-    const sampleCount = Math.min(16, frames.length)
-    const stride = Math.max(1, Math.floor((frames.length - 1) / Math.max(1, sampleCount - 1)))
-    const sampleIndices: number[] = []
-    for (let s = 0; s < sampleCount; s++) {
-      sampleIndices.push(Math.min(s * stride, frames.length - 1))
-    }
-    sampleIndices[sampleIndices.length - 1] = frames.length - 1
+  // Pick up to 4 evenly-spaced sample frames; always include the last frame
+  // so late-appearing colours are represented.
+  const sampleCount = Math.min(16, frames.length)
+  const stride = Math.max(1, Math.floor((frames.length - 1) / Math.max(1, sampleCount - 1)))
+  const sampleIndices: number[] = []
+  for (let s = 0; s < sampleCount; s++) {
+    sampleIndices.push(Math.min(s * stride, frames.length - 1))
+  }
+  sampleIndices[sampleIndices.length - 1] = frames.length - 1
 
-    // Tile samples: up to 4 cols × 4 rows (covers 16 samples). Each tile is
-    // shrunk so the composite stays under PROBE_MAX_PX: NeuQuant at quality 1
-    // learns from every pixel, and 16 full 900px frames is 13M of them. The
-    // shrink is nearest-neighbour, which drops pixels rather than blending
-    // them, so every colour the palette sees is one the frames really contain.
-    const cols   = Math.min(sampleCount, 4)
-    const rows   = Math.ceil(sampleCount / cols)
-    const shrink = Math.min(1, Math.sqrt(PROBE_MAX_PX / (W * H * cols * rows)))
-    const tW     = Math.max(1, Math.round(W * shrink))
-    const tH     = Math.max(1, Math.round(H * shrink))
-    const tiled  = document.createElement('canvas')
-    tiled.width  = tW * cols
-    tiled.height = tH * rows
-    const tCtx   = tiled.getContext('2d')!
-    tCtx.imageSmoothingEnabled = false
-    sampleIndices.forEach((idx, n) => {
-      tCtx.drawImage(frames[idx], (n % cols) * tW, Math.floor(n / cols) * tH, tW, tH)
-    })
+  // Tile samples: up to 4 cols × 4 rows (covers 16 samples). Each tile is
+  // shrunk so the composite stays under PROBE_MAX_PX: NeuQuant at quality 1
+  // learns from every pixel, and 16 full 900px frames is 13M of them. The
+  // shrink is nearest-neighbour, which drops pixels rather than blending
+  // them, so every colour the palette sees is one the frames really contain.
+  const cols   = Math.min(sampleCount, 4)
+  const rows   = Math.ceil(sampleCount / cols)
+  const shrink = Math.min(1, Math.sqrt(PROBE_MAX_PX / (W * H * cols * rows)))
+  const tW     = Math.max(1, Math.round(W * shrink))
+  const tH     = Math.max(1, Math.round(H * shrink))
+  const tiled  = document.createElement('canvas')
+  tiled.width  = tW * cols
+  tiled.height = tH * rows
+  const tCtx   = tiled.getContext('2d')!
+  tCtx.imageSmoothingEnabled = false
+  sampleIndices.forEach((idx, n) => {
+    tCtx.drawImage(frames[idx], (n % cols) * tW, Math.floor(n / cols) * tH, tW, tH)
+  })
 
-    const probe = new GIFEncoder(tiled.width, tiled.height)
-    probe.writeHeader()
-    // Palette accuracy scales with the user's quality setting (1 = best).
-    probe.setQuality(quality)
-    probe.addFrame(tCtx.getImageData(0, 0, tiled.width, tiled.height).data)
+  // Index 255 holds the colour that has to be exact: the background, or the
+  // magenta that stands for transparent.
+  const exact = background ? parseInt(background.slice(1), 16) : CHROMA_KEY_NUM
+  const lesson = withoutColor(tCtx.getImageData(0, 0, tiled.width, tiled.height), exact)
+  const probe = new GIFEncoder(lesson.width, lesson.height)
+  probe.writeHeader()
+  // Palette accuracy scales with the user's quality setting (1 = best).
+  probe.setQuality(quality)
+  probe.addFrame(lesson.data)
 
-    if (probe.colorTab) {
-      const palette = probe.colorTab.slice() // clone — don't mutate the probe
-      palette[765] = 0xFF                    // R  ← index 255 = exact magenta
-      palette[766] = 0x00                    // G
-      palette[767] = 0xFF                    // B
-      encoder.setGlobalPalette(palette)
-      installPaletteCache(encoder)
-    } else {
-      // Fallback: per-frame NeuQuant (colour may drift but at least renders)
-      encoder.setQuality(quality)
-    }
-    encoder.setTransparent(CHROMA_KEY_NUM)
+  if (probe.colorTab) {
+    const palette = probe.colorTab.slice() // clone — don't mutate the probe
+    palette[765] = exact >> 16
+    palette[766] = (exact >> 8) & 0xFF
+    palette[767] = exact & 0xFF
+    encoder.setGlobalPalette(palette)
+    installPaletteCache(encoder)
   } else {
+    // Fallback: per-frame NeuQuant (colour may drift but at least renders)
     encoder.setQuality(quality)
   }
+  if (!background) encoder.setTransparent(CHROMA_KEY_NUM)
 
   // One yield to flush the progress bar update to React before the encode loop.
   await yieldToMain()

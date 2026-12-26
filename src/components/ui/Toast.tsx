@@ -1,5 +1,6 @@
 'use client'
 
+import { CheckIcon, CircleNotchIcon, WarningIcon } from '@phosphor-icons/react/ssr'
 import { createContext, useContext, useRef, useState, useCallback, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 
@@ -19,56 +20,10 @@ interface ToastContextValue {
 
 // ── Icons ─────────────────────────────────────────────────────
 
-function SpinnerIcon() {
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      style={{ flexShrink: 0, animation: 'toast-spin 0.9s linear infinite' }}
-    >
-      <circle
-        cx="6" cy="6" r="4.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeDasharray="16 9"
-        strokeDashoffset="0"
-        opacity="0.9"
-      />
-    </svg>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0 }}>
-      <path
-        d="M2 6.5L4.5 9L10 3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
-function WarningIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{ flexShrink: 0 }}>
-      <path
-        d="M6 1L11 10.5H1L6 1Z"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path d="M6 5V7.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="6" cy="9.5" r="0.5" fill="currentColor" />
-    </svg>
-  )
-}
+const iconStyle = { flexShrink: 0 }
+const SpinnerIcon = () => <CircleNotchIcon size={14} aria-hidden="true" style={{ ...iconStyle, animation: 'toast-spin 0.9s linear infinite' }} />
+const DoneIcon = () => <CheckIcon size={14} aria-hidden="true" style={iconStyle} />
+const ProblemIcon = () => <WarningIcon size={14} aria-hidden="true" style={iconStyle} />
 
 // ── Context ───────────────────────────────────────────────────
 
@@ -101,13 +56,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         }
       `}</style>
 
-      {/* Toast container — sits just above the bottom bar */}
+      {/* Toast container — above the bottom bar and the open AI prompt */}
       <div
         style={{
           position: 'fixed',
           left: '50%',
           transform: 'translateX(-50%)',
-          bottom: 88,
+          bottom: 'calc(var(--bar-h, 44px) + 124px)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -129,8 +84,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '6px 8px',
-                borderRadius: 54,
+                padding: '6px 10px',
+                borderRadius: 10,
                 background: 'rgba(24,24,24,0.92)',
                 border: '1px solid rgba(255,255,255,0.09)',
                 backdropFilter: 'blur(12px)',
@@ -145,8 +100,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               }}
             >
               {t.type === 'loading' && <SpinnerIcon />}
-              {t.type === 'success' && <CheckIcon />}
-              {t.type === 'error'   && <WarningIcon />}
+              {t.type === 'success' && <DoneIcon />}
+              {t.type === 'error'   && <ProblemIcon />}
               {t.type === 'info'    && null}
               <span>{t.message}</span>
             </motion.div>

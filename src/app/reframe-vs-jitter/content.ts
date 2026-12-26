@@ -16,7 +16,7 @@ export const config: LandingConfig = {
   h1: 'Reframe vs Jitter',
   heroSubhead:
     'Jitter is a motion design tool for product videos and UI animation, with a design canvas, Figma import and video export. Reframe is for a smaller job: animating an SVG you already have, and exporting it as animated SVG, Lottie, GIF or WebM.',
-  primaryCta: 'Animate your SVG free →',
+  primaryCta: 'Animate your SVG free',
   comparison: {
     heading: 'At a glance',
     competitor: 'Jitter',
@@ -36,11 +36,12 @@ export const config: LandingConfig = {
       ['Export your work', 'https://help.jitter.video/en/articles/5369843-export-your-work'],
     ],
   },
+  art: { sample: 'poster', caption: 'Try “Stretch the lines one after another, like a wave.”' },
   howHeading: 'How animating an SVG works in Reframe',
   howSubhead: 'No canvas to set up. Start from the file you have.',
   steps: [
-    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy.'],
-    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI chooses from 35 animation styles, or pick a one-click preset.'],
+    ['Upload your SVG', 'Drag in any SVG up to 50 MB. It’s checked and cleaned for safety, and we don’t keep a copy unless you’re signed in.'],
+    ['Describe the motion or pick a preset', 'Type something like “make the logo bounce in slowly” and the AI animates the parts you mean, or pick one of 35 ready-made styles.'],
     ['Fine-tune', 'Adjust speed, easing, delay and direction, and choose which elements move.'],
     ['Export', 'Download animated SVG, Lottie JSON, GIF or WebM.'],
   ],

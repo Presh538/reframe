@@ -1,0 +1,185 @@
+/* The homepage. Its first screen fills the window exactly, whatever its size. */
+/* Everything sits on one grid: 12 columns, one width, one gap and one corner. */
+.page {
+  --page: 1200px;
+  --gutter: clamp(12px, 2vw, 32px);
+  --gap: clamp(12px, 1.2vw, 16px);
+  --corner: clamp(26px, 2.8vw, 40px);
+  --nav: 64px;
+  height: 100dvh;
+  overflow: hidden auto;
+  background: var(--bg);
+  color: var(--ui-text);
+  font-family: var(--font-geist-sans), sans-serif;
+}
+
+.first { display: flex; flex-direction: column; box-sizing: border-box; width: 100%; max-width: calc(var(--page) + 2 * var(--gutter)); min-height: calc(100dvh - var(--nav)); margin: 0 auto; padding: 0 var(--gutter) var(--gap); }
+@media (prefers-reduced-motion: no-preference) { .page { scroll-behavior: smooth; } }
+
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3vh, 36px);
+  min-height: 0;
+  padding: 16px 16px 0;
+  overflow: hidden;
+  border-radius: var(--corner);
+  background: var(--ui-card);
+}
+
+/* ── The middle ── */
+
+.hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(760px, 100%);
+  margin-top: auto;
+  text-align: center;
+}
+.title {
+  margin: 0;
+  font-size: clamp(36px, min(5.8vw, 10vh), 84px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.lead {
+  max-width: 470px;
+  margin: clamp(8px, 1.8vh, 16px) 0 clamp(14px, 3.4vh, 30px);
+  color: var(--ui-text-soft);
+  font-size: 15px;
+  line-height: 22px;
+  text-wrap: balance;
+}
+
+/* The editor's prompt, at the size of a front door. */
+.edge {
+  box-sizing: border-box;
+  width: min(520px, 100%);
+  padding: 1px;
+  border-radius: 25px;
+  background: linear-gradient(90deg, #FF5C35, #D44FD8 50%, #5B4BF5);
+}
+.box {
+  padding: 8px;
+  border-radius: 24px;
+  background: var(--ui-card);
+  text-align: left;
+}
+.input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(44px, 9vh, 72px);
+  padding: 8px 10px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--ui-text);
+  font: 400 15px/22px var(--font-geist-sans), sans-serif;
+  caret-color: var(--accent);
+}
+.input::placeholder { color: var(--ui-text-soft); opacity: 1; }
+.edge:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hint { padding-left: 10px; color: var(--ui-text-soft); font-size: 12px; line-height: 18px; }
+.note { margin: 12px 0 0; color: var(--ui-text-soft); font-size: 12px; line-height: 18px; }
+.phone { display: none; }
+
+/* ── The drawings ── */
+
+.gallery {
+  --size: clamp(84px, min(15vw, 23vh), 204px);
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-self: stretch;
+  margin: auto -16px 0;
+  padding: 6px 0 0;
+  list-style: none;
+}
+.item {
+  position: relative;
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  margin: 0 calc(var(--size) * -0.055);
+  transform: translateY(calc(var(--drop) * var(--size) * 0.028)) rotate(calc(var(--place) * 3.6deg));
+}
+.item:hover, .item:focus-within { z-index: 1; }
+.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 24%;
+  background: var(--tile);
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+}
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.tile:active { transform: scale(0.97); }
+.art { position: absolute; inset: 8%; }
+.art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.open {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #17171A;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.tile:focus-visible .open { opacity: 1; transform: translate(-50%, 0); }
+@media (hover: hover) {
+  .tile:hover { transform: translateY(-7%) scale(1.04); }
+  .tile:hover .open { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* The editor does not run on phones: show the motion, and a way to come back to it. */
+@media (max-width: 767px) {
+  .page { --nav: 56px; }
+  .edge, .note { display: none; }
+  .lead { margin-bottom: 0; }
+  .phone { display: block; margin-top: 20px; color: var(--ui-text-soft); font-size: 14px; --btn-md: 40px; --btn-font: 14px; }
+  .phone p { margin: 0 0 -20px; }
+  .gallery { --size: clamp(84px, min(33vw, 25vh), 200px); }
+  .tile { pointer-events: none; }
+}
+
+.drop {
+  position: fixed;
+  inset: 8px;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art * { animation: none !important; }
+  .tile, .open { transition: none; }
+}

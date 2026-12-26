@@ -1,7 +1,8 @@
 'use client'
 
+import { Button } from '@/components/ui/Button'
 import { SignInButton, UserButton, useAuth } from '@clerk/nextjs'
-import { CreditCard } from 'lucide-react'
+import { CreditCardIcon } from '@phosphor-icons/react/ssr'
 import { AccountBilling, CheckoutFeedback } from './AccountBilling'
 import { SignUpWelcome } from './SignUpWelcome'
 import { useEffect, useRef } from 'react'
@@ -28,30 +29,6 @@ import { useToast } from '@/components/ui/Toast'
  * Clerk Core 3 and now throw at render even though they are still exported.
  */
 const CLERK_CONFIGURED = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
-
-// Matched to the existing TopBar pills: Export stays the only accent-filled
-// control, so sign-in reads as secondary on the same surface treatment.
-const PILL: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  height: 32,
-  padding: '0 12px',
-  borderRadius: 999,
-  border: 'none',
-  background: 'rgba(255,255,255,0.06)',
-  backdropFilter: 'blur(17px)',
-  WebkitBackdropFilter: 'blur(17px)',
-  boxShadow: 'inset 0 1px 2px rgba(255,255,255,0.08)',
-  cursor: 'pointer',
-  transition: 'background 0.15s',
-  fontFamily: 'var(--font-geist-sans), sans-serif',
-  fontWeight: 400,
-  fontSize: 12,
-  letterSpacing: 0.028,
-  color: '#D06523',
-  whiteSpace: 'nowrap',
-}
 
 /**
  * Carries on with whatever someone signed in for: the checkout they had chosen
@@ -98,16 +75,15 @@ function AuthControlInner({ onOpenExport }: { onOpenExport: () => void }) {
       <UserButton
         appearance={{
           elements: {
-            // Figma 102:1463: compact avatar aligned to the 32px controls.
-            userButtonAvatarBox: { width: 32, height: 32 },
+            // The height of the buttons beside it.
+            userButtonAvatarBox: { width: 26, height: 26 },
             userButtonTrigger: {
-              borderRadius: 40,
-              boxShadow: 'inset 0px 2px 4px rgba(57,57,57,0.45)',
+              borderRadius: 999,
             },
           },
         }}
       >
-        <UserButton.UserProfilePage label="Billing" url="billing" labelIcon={<CreditCard size={16} />}>
+        <UserButton.UserProfilePage label="Billing" url="billing" labelIcon={<CreditCardIcon size={16} />}>
           <AccountBilling />
         </UserButton.UserProfilePage>
       </UserButton>
@@ -117,15 +93,7 @@ function AuthControlInner({ onOpenExport }: { onOpenExport: () => void }) {
 
   return (
     <SignInButton mode="modal">
-      <button
-        type="button"
-        style={PILL}
-        onClick={forgetSignInIntent}
-        onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.12)')}
-        onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
-      >
-        Sign in
-      </button>
+      <Button size="sm" onClick={forgetSignInIntent}>Sign in</Button>
     </SignInButton>
   )
 }

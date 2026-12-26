@@ -64,7 +64,8 @@ export const logoPresets: Preset[] = [
 
         let usedSyntheticStroke = false
         if (!hasNativeStroke) {
-          const fill = e.getAttribute('fill') ?? 'currentColor'
+          // What is really shown: it may come from a group, a style or a chosen colour.
+          const fill = getComputedStyle(e).fill || 'currentColor'
           if (fill !== 'none' && !fill.startsWith('url(')) {
             e.setAttribute('stroke', fill)
             e.setAttribute('data-rf-stroke-added', '1')
@@ -76,7 +77,7 @@ export const logoPresets: Preset[] = [
           }
         }
 
-        const delay = p.delay + i * 0.1
+        const delay = p.delay + (i * 0.1) / p.speed
         const isOut = p.direction === 'out'
         const kf = usedSyntheticStroke
           ? (isOut ? 'rf-draw-r' : 'rf-draw')
@@ -103,7 +104,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.06
+        const delay = p.delay + (i * 0.06) / p.speed
         const kf = p.direction === 'out' ? 'rf-fus-r' : 'rf-fus'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.22,1,.36,1)`, delay)
       })
@@ -127,7 +128,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.07
+        const delay = p.delay + (i * 0.07) / p.speed
         const kf = p.direction === 'out' ? 'rf-bi-r' : 'rf-bi'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both`, delay)
       })
@@ -151,7 +152,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity, filter'
-        const delay = p.delay + i * 0.07
+        const delay = p.delay + (i * 0.07) / p.speed
         const kf = p.direction === 'out' ? 'rf-blur-out' : 'rf-blur-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
@@ -175,7 +176,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'bottom center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.06
+        const delay = p.delay + (i * 0.06) / p.speed
         const kf = p.direction === 'out' ? 'rf-skew-out' : 'rf-skew-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
@@ -212,7 +213,7 @@ export const logoPresets: Preset[] = [
       }
 
       targets.forEach((e, i) => {
-        const delay = p.delay + i * 0.12
+        const delay = p.delay + (i * 0.12) / p.speed
         B.anim(e, `rf-fr ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both cubic-bezier(0.4,0,0.2,1)`, delay)
       })
     },
@@ -236,7 +237,7 @@ export const logoPresets: Preset[] = [
       `)
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.05
+        const delay = p.delay + (i * 0.05) / p.speed
         const kf = p.direction === 'out' ? 'rf-sli-out' : 'rf-sli-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.22,1,.36,1)`, delay)
       })
@@ -260,7 +261,7 @@ export const logoPresets: Preset[] = [
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.05
+        const delay = p.delay + (i * 0.05) / p.speed
         const kf = p.direction === 'out' ? 'rf-zout' : 'rf-zin'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both cubic-bezier(.4,0,.2,1)`, delay)
       })
@@ -289,7 +290,7 @@ export const logoPresets: Preset[] = [
         }
       `)
       B.targets(el, p.scope).forEach((e, i) => {
-        const delay = p.delay + i * 0.08
+        const delay = p.delay + (i * 0.08) / p.speed
         const kf = p.direction === 'out' ? 'rf-casc-out' : 'rf-casc-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })

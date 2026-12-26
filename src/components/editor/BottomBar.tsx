@@ -8,10 +8,9 @@ import { IconBounce } from '@/components/ui/IconBounce'
 import { Tooltip } from '@/components/ui/Tooltip'
 import type { AnimParams } from '@/types'
 import {
-  Play, Repeat2, RefreshCw,
-  LogIn, LogOut, ArrowLeftRight,
-  Layers, Box, Spline,
-} from 'lucide-react'
+  PlayIcon as Play, RepeatIcon as Repeat2, ArrowsClockwiseIcon as RefreshCw, SignInIcon as LogIn, SignOutIcon as LogOut,
+  ArrowsLeftRightIcon as ArrowLeftRight, StackIcon as Layers, CubeIcon as Box, BezierCurveIcon as Spline,
+} from '@phosphor-icons/react/ssr'
 
 type ActiveControl = 'speed' | 'delay' | 'loop' | 'direction' | 'target' | null
 
@@ -497,7 +496,7 @@ const chipF: React.CSSProperties = {
   fontFamily: 'var(--font-geist-sans), sans-serif',
 }
 
-// Wraps a lucide icon in a motion.span that responds to parent hover variants
+// Wraps an icon in a motion.span that responds to parent hover variants
 function HoverIcon({
   children,
   anim,

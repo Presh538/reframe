@@ -1,5 +1,7 @@
 'use client'
 
+import { ExportIcon, FilmStripIcon, QuestionIcon, SlidersHorizontalIcon, XIcon } from '@phosphor-icons/react/ssr'
+import { Button } from '@/components/ui/Button'
 import { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { SCULPT_3D } from '@/lib/features'
@@ -8,14 +10,25 @@ import { motion } from 'motion/react'
 import { useEditorStore, selectSvgReady, selectCanPlay, undoEditor, redoEditor } from '@/lib/store/editor'
 import { LibraryBrowser } from './LibraryBrowser'
 import { KeyboardShortcutsOverlay } from '@/components/ui/KeyboardShortcutsOverlay'
-import { ControlsSidebar } from './ControlsSidebar'
+import { MotionPanel } from './MotionPanel'
+import { PresetsPanel } from './PresetsPanel'
+import styles from './EditorLayout.module.css'
 import { AIPromptBar } from './AIPromptBar'
+import { useAiStore } from '@/lib/store/ai'
+import { useAppTheme, type AppTheme } from '@/lib/theme'
 import { useToast } from '@/components/ui/Toast'
 import { IS_IT_FREE } from '@/lib/seo/offer-copy'
-import { restoreDraft, saveDraft } from '@/lib/store/draft'
+import { beginFile } from '@/lib/store/latest-file'
+import { clearDraft, restoreDraft, saveDraft } from '@/lib/store/draft'
+import {
+  adoptDraftProject, closeProject, EXAMPLE_FILE_NAME, openProject, startAutosave, useProjectSession,
+} from '@/lib/projects/session'
+import { recolorSource } from '@/lib/svg/artwork'
+import { artworkTone } from '@/lib/svg/tone'
+import { ProjectSync } from '@/components/projects/ProjectSync'
+import { OpeningProject } from '@/components/projects/OpeningProject'
 import { sanitizeSvgClient, normalizeSvgElement, extractLayerInfo } from '@/lib/svg/sanitize'
 import { EditorAnalytics } from '@/components/EditorAnalytics'
-import type { CanvasTheme } from './CanvasThemeToggle'
 import modalBackdropStyles from './ModalBackdrop.module.css'
 import modalSurfaceStyles from './ModalSurface.module.css'
 
@@ -24,18 +37,22 @@ export type AppMode = 'animate' | '3d'
 const PreviewStage = dynamic(() => import('./PreviewStage').then(m => ({ default: m.PreviewStage })), { ssr: false })
 const TopBar       = dynamic(() => import('./TopBar').then(m => ({ default: m.TopBar })),             { ssr: false })
 const ThreeDMode        = dynamic(() => import('../threed/ThreeDMode').then(m => ({ default: m.ThreeDMode })),               { ssr: false })
-const ThreeDPresetPanel = dynamic(() => import('../threed/ThreeDPresetPanel').then(m => ({ default: m.ThreeDPresetPanel })), { ssr: false })
-const ThreeDEasingPanel = dynamic(() => import('../threed/ThreeDEasingPanel').then(m => ({ default: m.ThreeDEasingPanel })), { ssr: false })
 
-type ActivePanel = 'presets' | 'smoothing' | null
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
+
+/** Below this there is only room for one panel beside the artwork. */
+const BOTH_PANELS = '(min-width: 1024px)'
 
 export function EditorLayout() {
-  const [activePanel,    setActivePanel]    = useState<ActivePanel>(null)
   const [appMode,        setAppMode]        = useState<AppMode>('animate')
   const [isLibraryOpen,  setIsLibraryOpen]  = useState(false)
   const [showShortcuts,  setShowShortcuts]  = useState(false)
   const [showInfo,       setShowInfo]       = useState(false)
-  const [canvasTheme,    setCanvasTheme]    = useState<CanvasTheme>('dark')
+  const [presetsOpen,    setPresetsOpen]    = useState(true)
+  const [motionOpen,     setMotionOpen]     = useState(true)
+  const theme = useAppTheme()
+  /** The one background this artwork shows up on, when only one would do. */
+  const [needed,         setNeeded]         = useState<AppTheme | null>(null)
 
   // 3D Bridge states
   const [export3dFn,       setExport3dFn]       = useState<(() => void) | null>(null)
@@ -62,18 +79,63 @@ export function EditorLayout() {
   // Signing in with Google and paying on Polar both leave the page. Keep the
   // artwork for the way back. pagehide covers every way out, including those.
   useEffect(() => {
-    restoreDraft()
+    const wanted = new URLSearchParams(window.location.search).get('project')
+    // Coming back from the home screen, the editor still holds its artwork.
+    const current = useEditorStore.getState().svgSource ? useProjectSession.getState().projectId : null
+    if (!wanted || wanted !== current) {
+      if (wanted) closeProject()
+      const draft = restoreDraft(wanted)
+      if (draft) adoptDraftProject(draft.project, draft.owner)
+      else if (wanted) void openProject(wanted)
+    }
+    const stopAutosave = startAutosave()
     window.addEventListener('pagehide', saveDraft)
-    return () => window.removeEventListener('pagehide', saveDraft)
+    return () => {
+      stopAutosave()
+      window.removeEventListener('pagehide', saveDraft)
+      // Signing in from the projects page leaves the site without coming back here first.
+      saveDraft()
+    }
   }, [])
+  const opening = useProjectSession(s => s.opening)
 
-  // ── Canvas background theme — session-only. Always starts dark on reload. ──
-  const handleCanvasThemeChange = useCallback((theme: CanvasTheme) => {
-    setCanvasTheme(theme)
+  // On a narrow window, opening one panel folds the other.
+  useEffect(() => {
+    const wide = window.matchMedia(BOTH_PANELS)
+    const fit = () => { if (!wide.matches) setMotionOpen(false) }
+    fit()
+    wide.addEventListener('change', fit)
+    return () => wide.removeEventListener('change', fit)
   }, [])
+  const togglePresets = () => {
+    if (!presetsOpen && !window.matchMedia(BOTH_PANELS).matches) setMotionOpen(false)
+    setPresetsOpen(!presetsOpen)
+  }
+  const toggleMotion = () => {
+    if (!motionOpen && !window.matchMedia(BOTH_PANELS).matches) setPresetsOpen(false)
+    setMotionOpen(!motionOpen)
+  }
+
+  // White artwork sits on a dark board and black artwork on a light one, whichever
+  // theme the panels are in. Anything else follows the theme.
+  const artworkId = useEditorStore(s => s.artworkId)
+  const artworkColors = useEditorStore(s => s.artwork.colors)
+  useEffect(() => {
+    const source = useEditorStore.getState().svgSource
+    if (!source) { setNeeded(null); return }
+    let current = true
+    // Wait for the colour picker to rest.
+    const timer = setTimeout(() => {
+      void artworkTone(recolorSource(source, artworkColors)).then(tone => {
+        if (current) setNeeded(tone === 'mixed' ? null : tone === 'dark' ? 'light' : 'dark')
+      })
+    }, Object.keys(artworkColors).length ? 200 : 0)
+    return () => { current = false; clearTimeout(timer) }
+  }, [artworkId, artworkColors])
 
   // ── Try an example — loads Logo White.svg from /public ─────────
   const handleTryExample = useCallback(async () => {
+    const isLatest = beginFile()
     try {
       const raw = await fetch('/example-logo.svg').then(r => r.text())
       const sanitized = await sanitizeSvgClient(raw)
@@ -87,18 +149,20 @@ export function EditorLayout() {
         })
         if (res.ok) {
           const data = await res.json()
-          setSvgSource(data.sanitized, 'Logo White.svg', data.layers)
+          if (!isLatest()) return
+          setSvgSource(data.sanitized, EXAMPLE_FILE_NAME, data.layers)
           setActivePreset(null)
           return
         }
       } catch { /* fall through to client-side path */ }
+      if (!isLatest()) return
 
       // Client-side fallback
       const doc = new DOMParser().parseFromString(sanitized, 'image/svg+xml')
       const svgEl = doc.querySelector('svg') as SVGSVGElement | null
       if (svgEl) {
         normalizeSvgElement(svgEl)
-        setSvgSource(sanitized, 'Logo White.svg', extractLayerInfo(svgEl))
+        setSvgSource(sanitized, EXAMPLE_FILE_NAME, extractLayerInfo(svgEl))
         setActivePreset(null)
       }
     } catch (err) {
@@ -114,7 +178,7 @@ export function EditorLayout() {
       if (inInput) return
 
       if (e.key === '?') { e.preventDefault(); setShowShortcuts(s => !s); return }
-      if (e.key === 'Escape') { setShowShortcuts(false); setShowInfo(false); setActivePanel(null); return }
+      if (e.key === 'Escape') { setShowShortcuts(false); setShowInfo(false); useAiStore.getState().choose(null); return }
 
       if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); undoEditor(); return }
       if ((e.metaKey || e.ctrlKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); redoEditor(); return }
@@ -123,8 +187,8 @@ export function EditorLayout() {
       // (switching browser tabs) also flipped the editor into 3D mode.
       if (e.metaKey || e.ctrlKey || e.altKey) return
 
-      if (SCULPT_3D && e.key === '1') { setAppMode('animate'); setActivePanel(null); return }
-      if (SCULPT_3D && e.key === '2') { setAppMode('3d');      setActivePanel(null); return }
+      if (SCULPT_3D && e.key === '1') { setAppMode('animate'); return }
+      if (SCULPT_3D && e.key === '2') { setAppMode('3d');      return }
 
       if (appMode !== 'animate') return
 
@@ -149,27 +213,17 @@ export function EditorLayout() {
       if (e.key === 'r' || e.key === 'R') { restartAnimation(); return }
       if (e.key === '0') { resetView(); return }
 
-      if (e.key === '[') {
+      // The next step from wherever the speed is: the slider can leave it in between.
+      if (e.key === '[' || e.key === ']') {
         e.preventDefault()
-        const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
-        const idx = speeds.indexOf(params.speed)
-        if (idx > 0) updateParam('speed', speeds[idx - 1])
-        return
-      }
-      if (e.key === ']') {
-        e.preventDefault()
-        const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4]
-        const idx = speeds.indexOf(params.speed)
-        if (idx < speeds.length - 1) updateParam('speed', speeds[idx + 1])
+        const next = e.key === ']' ? SPEEDS.find(s => s > params.speed) : SPEEDS.findLast(s => s < params.speed)
+        if (next) updateParam('speed', next)
         return
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [appMode, params.speed, updateParam, restartAnimation, resetView])
-
-  const togglePanel = (panel: ActivePanel) => setActivePanel(prev => prev === panel ? null : panel)
-  const closePanel  = () => setActivePanel(null)
 
   const handleExportReady      = useCallback((fn: () => void) => setExport3dFn(() => fn),      [])
   const handleExportWebMReady  = useCallback((fn: () => void) => setExportWebM3dFn(() => fn),  [])
@@ -179,12 +233,14 @@ export function EditorLayout() {
   }, [])
   const handleRequestFileInput = useCallback((fn: () => void) => setChangeFile3dFn(() => fn),  [])
 
+  const showMotion = appMode === 'animate' && !!svgReady
+
   return (
     // translate="no" guards against browser extensions (esp. Google Translate)
     // mutating React-managed text nodes, which triggers "insertBefore … not a
     // child of this node" reconciliation crashes. Scoped to the editor only so
     // the SEO landing pages stay translatable.
-    <div className="relative h-screen w-screen overflow-hidden canvas-bg" data-canvas-theme={canvasTheme} translate="no">
+    <div className={`relative h-screen w-screen overflow-hidden canvas-bg ${styles.layout}`} data-presets={presetsOpen ? 'open' : 'closed'} data-motion={!showMotion ? 'none' : motionOpen ? 'open' : 'closed'} data-artboard={needed ?? theme} translate="no">
 
       {/* Full-canvas preview (Animate mode) */}
       {/* Default (sync) AnimatePresence, NOT mode="popLayout": this is a single
@@ -229,24 +285,11 @@ export function EditorLayout() {
         onChangeFile3D={changeFile3dFn ?? undefined}
         onBrowseLibrary={() => setIsLibraryOpen(true)}
         isLibraryOpen={isLibraryOpen}
-        canvasTheme={canvasTheme}
-        onCanvasThemeChange={handleCanvasThemeChange}
       />
 
-      {/* Controls sidebar — animate mode */}
-      {appMode === 'animate' && (
-        <ControlsSidebar
-          onOpenPresets={() => togglePanel('presets')}
-          onOpenEasing={()  => togglePanel('smoothing')}
-          presetsOpen={activePanel === 'presets'}
-          easingOpen={activePanel === 'smoothing'}
-        />
-      )}
-
-      {/* Overlay panels (Preset/Easing pickers) */}
+      {appMode === 'animate' && <PresetsPanel open={presetsOpen} onToggle={togglePresets} />}
       <AnimatePresence>
-        {appMode === '3d'      && canExport3d && activePanel === 'presets'   && <ThreeDPresetPanel key="3d-presets" onClose={closePanel} />}
-        {appMode === '3d'      && canExport3d && activePanel === 'smoothing' && <ThreeDEasingPanel key="3d-easing"  onClose={closePanel} />}
+        {showMotion && <MotionPanel key="motion" open={motionOpen} onToggle={toggleMotion} />}
       </AnimatePresence>
 
       {/* Library overlay */}
@@ -263,16 +306,18 @@ export function EditorLayout() {
         )}
       </AnimatePresence>
 
-      {/* AI Prompt Bar */}
-      <AnimatePresence>
-        {appMode === 'animate' && (
-          <AIPromptBar key="ai-bar" isLight={canvasTheme === 'light'} />
-        )}
-      </AnimatePresence>
+      {/* AI prompt bar */}
+      <div className={styles.prompt}>
+        <AnimatePresence>
+          {appMode === 'animate' && !opening && (
+            <AIPromptBar />
+          )}
+        </AnimatePresence>
+      </div>
 
       {/* Empty-state modal overlay */}
       <AnimatePresence>
-        {appMode === 'animate' && !svgReady && !isLibraryOpen && (
+        {appMode === 'animate' && !svgReady && !isLibraryOpen && !opening && (
           <EmptyStateModal
             key="empty-modal"
             onBrowseLibrary={() => setIsLibraryOpen(true)}
@@ -283,6 +328,15 @@ export function EditorLayout() {
           />
         )}
       </AnimatePresence>
+
+      {opening && (
+        <OpeningProject
+          error={opening.error}
+          onRetry={() => void openProject(opening.id)}
+          onStartNew={() => { clearDraft(); closeProject() }}
+        />
+      )}
+      <ProjectSync />
 
       <InfoButton onClick={() => setShowInfo(true)} />
 
@@ -300,40 +354,9 @@ export function EditorLayout() {
 
 function InfoButton({ onClick }: { onClick: () => void }) {
   return (
-    <motion.button
-      onClick={onClick}
-      aria-label="About Reframe"
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.94 }}
-      style={{
-        position: 'absolute',
-        right: 40,
-        bottom: 40,
-        zIndex: 45,
-        width: 52,
-        height: 52,
-        borderRadius: 40,
-        border: 'var(--infobtn-border)',
-        background: 'var(--infobtn-bg)',
-        boxShadow: 'var(--infobtn-shadow)',
-        backdropFilter: 'var(--infobtn-blur)',
-        WebkitBackdropFilter: 'var(--infobtn-blur)',
-        cursor: 'pointer',
-        display: 'grid',
-        placeItems: 'center',
-        transition: 'background 0.15s, border-color 0.15s, transform 0.15s',
-      }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'var(--infobtn-hover-bg)' }}
-      onMouseLeave={e => { e.currentTarget.style.background = 'var(--infobtn-bg)' }}
-    >
-      <img
-        src="/figma-icons/question.svg"
-        alt=""
-        width={24}
-        height={24}
-        style={{ display: 'block', width: 24, height: 24, maxWidth: 'none', flexShrink: 0, filter: 'var(--pill-icon-filter)' }}
-      />
-    </motion.button>
+    <Button variant="raised" size="fab" aria-label="About Reframe" onClick={onClick} className={styles.help} style={{ zIndex: 20 }}>
+      <QuestionIcon size={18} aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -357,11 +380,11 @@ function InfoModal({ onClose }: { onClose: () => void }) {
         transition={{ type: 'spring', stiffness: 300, damping: 30 }}
         style={{
           position: 'absolute',
-          right: 92,
-          bottom: 88,
-          width: 554,
-          maxHeight: 'calc(100vh - 140px)',
-          maxWidth: 'calc(100vw - 124px)',
+          right: 'var(--gap)',
+          bottom: 'calc(var(--bar-h) + var(--gap) * 3 + 36px)',
+          width: 400,
+          maxHeight: 'calc(100dvh - var(--bar-h) - var(--gap) * 4 - 36px)',
+          maxWidth: 'calc(100vw - 16px)',
           overflow: 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -372,23 +395,22 @@ function InfoModal({ onClose }: { onClose: () => void }) {
           className="scrollbar-thin"
           style={{
             overflowY: 'auto',
-            padding: '20px 20px 24px',
+            padding: 16,
             fontFamily: 'var(--font-geist-sans), sans-serif',
-            color: '#979797',
-            fontSize: 13,
-            lineHeight: '19px',
+            color: 'var(--ui-text-soft)',
+            fontSize: 12,
+            lineHeight: '18px',
             fontWeight: 400,
-            letterSpacing: 0.02,
           }}
         >
           {/* About */}
-          <p style={{ margin: 0, fontSize: 13, lineHeight: '19px' }}>
+          <p style={{ margin: 0 }}>
             Reframe is a free browser tool for animating SVGs — built by{' '}
             <a
               href="https://www.prefolio.work/"
               target="_blank"
               rel="noreferrer"
-              style={{ color: '#D06523', textDecoration: 'underline', textUnderlineOffset: 2 }}
+              style={{ color: 'var(--accent)', textDecoration: 'underline', textUnderlineOffset: 2 }}
             >
               Precious Ogar
             </a>
@@ -397,10 +419,10 @@ function InfoModal({ onClose }: { onClose: () => void }) {
           </p>
 
           {/* Divider */}
-          <div style={{ margin: '18px 0', borderTop: '0.5px solid rgba(255,255,255,0.07)' }} />
+          <div style={{ margin: '18px 0', borderTop: '0.5px solid var(--ui-line)' }} />
 
           {/* How it works */}
-          <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0.08, textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)' }}>
+          <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0.08, textTransform: 'uppercase', color: 'var(--ui-text-soft)' }}>
             How it works
           </p>
           <ol style={{ margin: 0, padding: '0 0 0 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -411,69 +433,39 @@ function InfoModal({ onClose }: { onClose: () => void }) {
               ['Export or share', 'Download as GIF, WebM, CSS, or Lottie — or copy a share link.'],
             ].map(([title, desc]) => (
               <li key={title} style={{ paddingLeft: 4 }}>
-                <span style={{ color: 'rgba(255,255,255,0.75)', fontWeight: 500 }}>{title}</span>
-                <span style={{ color: '#979797' }}> — {desc}</span>
+                <span style={{ color: 'var(--ui-text)', fontWeight: 500 }}>{title}</span>
+                <span style={{ color: 'var(--ui-text-soft)' }}> — {desc}</span>
               </li>
             ))}
           </ol>
 
           {/* Divider */}
-          <div style={{ margin: '18px 0', borderTop: '0.5px solid rgba(255,255,255,0.07)' }} />
+          <div style={{ margin: '18px 0', borderTop: '0.5px solid var(--ui-line)' }} />
 
           {/* FAQ */}
-          <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0.08, textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)' }}>
+          <p style={{ margin: '0 0 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0.08, textTransform: 'uppercase', color: 'var(--ui-text-soft)' }}>
             Common questions
           </p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {[
               ['Can I animate SVGs with AI?', 'Yes. Type how you want it to move and Reframe\'s AI picks and applies the right animation — no timeline needed.'],
               ['Is it free?', IS_IT_FREE],
-              ['What formats can I export?', 'Animated SVG, GIF (with transparent background option), WebM, and Lottie JSON — with adjustable quality and frame rate. CSS export is coming soon.'],
+              ['What formats can I export?', 'Animated SVG, GIF (with transparent background option), WebM, and Lottie JSON — with adjustable quality and frame rate.'],
               ['Do I need After Effects or code?', 'No. Everything runs in the browser. Upload, animate, export — done.'],
             ].map(([q, a]) => (
               <div key={q}>
-                <p style={{ margin: '0 0 2px', color: 'rgba(255,255,255,0.65)', fontWeight: 500, fontSize: 13 }}>{q}</p>
-                <p style={{ margin: 0, fontSize: 13, lineHeight: '18px' }}>{a}</p>
+                <p style={{ margin: '0 0 2px', color: 'var(--ui-text)', fontWeight: 500 }}>{q}</p>
+                <p style={{ margin: 0 }}>{a}</p>
               </div>
             ))}
           </div>
         </div>
       </motion.article>
 
-      <motion.button
-        onClick={onClose}
-        aria-label="Close about Reframe"
-        whileHover={{
-          scale: 1.05,
-          backgroundColor: 'rgba(255,255,255,0.09)',
-          borderColor: 'rgba(255,255,255,0.12)',
-        }}
-        whileTap={{ scale: 0.94 }}
-        style={{
-          position: 'absolute',
-          right: 40,
-          bottom: 40,
-          width: 52,
-          height: 52,
-          borderRadius: 40,
-          border: '0.8px solid rgba(255,255,255,0.06)',
-          background: 'rgba(255,255,255,0.06)',
-          boxShadow: '0 2px 4px 1px rgba(0,0,0,0.65), inset 0 2px 4px rgba(57,57,57,0.45)',
-          backdropFilter: 'blur(17px)',
-          WebkitBackdropFilter: 'blur(17px)',
-          cursor: 'pointer',
-          display: 'grid',
-          placeItems: 'center',
-        }}
-      >
-        <img
-          src="/figma-icons/xmark.svg"
-          alt=""
-          width={24}
-          height={24}
-          style={{ display: 'block', width: 24, height: 24, maxWidth: 'none', flexShrink: 0 }}
-        />
-      </motion.button>
+      {/* Takes the help button's place, so the same spot opens and closes it. */}
+      <Button variant="raised" size="fab" aria-label="Close about Reframe" onClick={onClose} className={styles.help}>
+        <XIcon size={18} aria-hidden="true" />
+      </Button>
     </motion.div>
   )
 }
@@ -483,24 +475,23 @@ function InfoModal({ onClose }: { onClose: () => void }) {
 // its bottom corner, is visible without scrolling.
 const START_CARD_W = 554
 const START_CARD_H = 602
-const START_CARD_TOP = 159 // design gap above the card, when there's room
+const START_CARD_SCALE = 0.86 // in step with the app's compact controls
 const START_CARD_MARGIN = 16 // minimum space kept around the card
 
 function fitStartCard(w: number, h: number) {
   const scale = Math.min(
-    1,
+    START_CARD_SCALE,
     (w - START_CARD_MARGIN * 2) / START_CARD_W,
     (h - START_CARD_MARGIN * 2) / START_CARD_H,
   )
   const cardH = START_CARD_H * scale
-  // Keep the design gap when it fits; otherwise centre the card in what's left.
-  const top = Math.max(START_CARD_MARGIN, Math.min(START_CARD_TOP, (h - cardH) / 2))
+  const top = Math.max(START_CARD_MARGIN, (h - cardH) / 2)
   return { scale: Math.max(scale, 0.3), top }
 }
 
 function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowseLibrary: () => void; onTryExample: () => void; onUpload: () => void }) {
   const backdropRef = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState({ scale: 1, top: START_CARD_TOP })
+  const [fit, setFit] = useState({ scale: START_CARD_SCALE, top: START_CARD_MARGIN })
 
   // Measured before paint, so a short window never shows the full-size card first.
   useLayoutEffect(() => {
@@ -552,7 +543,7 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
             top: 7.5,
             width: 538,
             height: 344,
-            borderRadius: 20,
+            borderRadius: 12,
             overflow: 'hidden',
           }}
         >
@@ -580,7 +571,7 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
             lineHeight: '29px',
             fontWeight: 600,
             letterSpacing: 0.2,
-            color: '#FFFFFF',
+            color: 'var(--ui-text)',
           }}>
             Turn static SVGs into motion in seconds
           </h2>
@@ -591,7 +582,7 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
             lineHeight: '18px',
             fontWeight: 400,
             letterSpacing: 0.028,
-            color: '#979797',
+            color: 'var(--ui-text-soft)',
           }}>
             Upload any SVG, choose a preset, and export a polished animation, without learning animation software.
           </p>
@@ -603,62 +594,10 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
           <FeatureLine strong="Ready to share:" text="From upload to export in minutes" icon="spark" />
         </div>
 
-        <motion.button
-          onClick={onTryExample}
-          whileHover={{
-            scale: 1.03,
-            backgroundColor: 'rgba(255,255,255,0.09)',
-            borderColor: 'rgba(255,255,255,0.12)',
-          }}
-          whileTap={{ scale: 0.97 }}
-          style={{
-            position: 'absolute',
-            left: 16,
-            top: 548,
-            height: 38,
-            padding: '0 10px',
-            borderRadius: 40,
-            border: '0.8px solid rgba(255,255,255,0.06)',
-            background: 'rgba(255,255,255,0.05)',
-            color: '#FFFFFF',
-            fontFamily: 'var(--font-geist-sans), sans-serif',
-            fontSize: 14,
-            lineHeight: '18px',
-            fontWeight: 400,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'background 0.15s, border-color 0.15s, transform 0.15s',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
-        >
-          Try an example
-        </motion.button>
-
-        <motion.button
-          onClick={onUpload}
-          aria-label="Upload SVG"
-          whileHover={{ scale: 1.06, backgroundColor: '#E0762D' }}
-          whileTap={{ scale: 0.92 }}
-          style={{
-            position: 'absolute',
-            right: 8,
-            bottom: 8,
-            width: 55,
-            height: 55,
-            borderRadius: 40,
-            border: 'none',
-            background: '#D06523',
-            cursor: 'pointer',
-            display: 'grid',
-            placeItems: 'center',
-            transition: 'background 0.15s, transform 0.15s',
-          }}
-        >
-          <img src="/figma-icons/plus.svg" alt="" width={34} height={34} />
-        </motion.button>
+        <div style={{ position: 'absolute', right: 16, bottom: 16, left: 16, display: 'flex', justifyContent: 'space-between' }}>
+          <Button size="lg" onClick={onTryExample}>Try an example</Button>
+          <Button size="lg" variant="primary" onClick={onUpload}>Upload an SVG</Button>
+        </div>
       </motion.div>
       </div>
       </div>
@@ -670,8 +609,8 @@ function FeatureLine({ strong, text, icon }: { strong: string; text: string; ico
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 18 }}>
       <FeatureIcon type={icon} />
-      <p style={{ margin: 0, fontFamily: 'var(--font-geist-sans), sans-serif', fontSize: 14, lineHeight: '18px', letterSpacing: 0.028, color: '#979797', whiteSpace: 'nowrap' }}>
-        <span style={{ color: '#FFFFFF', fontWeight: 500 }}>{strong}</span>{' '}
+      <p style={{ margin: 0, fontFamily: 'var(--font-geist-sans), sans-serif', fontSize: 14, lineHeight: '18px', letterSpacing: 0.028, color: 'var(--ui-text-soft)', whiteSpace: 'nowrap' }}>
+        <span style={{ color: 'var(--ui-text)', fontWeight: 500 }}>{strong}</span>{' '}
         {text}
       </p>
     </div>
@@ -679,11 +618,6 @@ function FeatureLine({ strong, text, icon }: { strong: string; text: string; ico
 }
 
 function FeatureIcon({ type }: { type: 'keyframes' | 'align' | 'spark' }) {
-  const src = {
-    keyframes: '/figma-icons/keyframes.svg',
-    align: '/figma-icons/keyframe-align-vertical.svg',
-    spark: '/figma-icons/bright-crown.svg',
-  }[type]
-
-  return <img src={src} alt="" width={18} height={18} style={{ flexShrink: 0 }} />
+  const Glyph = { keyframes: FilmStripIcon, align: SlidersHorizontalIcon, spark: ExportIcon }[type]
+  return <Glyph size={18} aria-hidden="true" style={{ flexShrink: 0, color: 'var(--ui-text-soft)' }} />
 }

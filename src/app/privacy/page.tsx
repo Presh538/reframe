@@ -14,7 +14,8 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      summary="We check your SVGs for safety but don't keep them, unless you create a share link. We never see your card details, we don't sell your data, and we don't show ads."
+      effective={LEGAL.privacyEffective}
+      summary="We only keep your SVGs if you sign in, which saves them as projects, or create a share link. We never see your card details, we don't sell your data, and we don't show ads."
     >
       <p>
         This policy explains what information {LEGAL.product} (“we”, “us”), operated by {LEGAL.operator}, collects
@@ -40,9 +41,20 @@ export default function PrivacyPage() {
 
       <h3>Your SVGs and animations</h3>
       <ul>
-        <li>Files you open are processed <strong>in your browser</strong>. We don’t store them.</li>
         <li>
-          An SVG may be sent to our server to be checked for unsafe content before it is shown. It is not stored.
+          Without an account, files you open are processed <strong>in your browser</strong> and we don’t store them.
+        </li>
+        <li>
+          If you are signed in, your artwork and its animation settings are <strong>saved to your account</strong> as
+          a project once you choose a style, so you can come back to them. Only you can open your projects.
+        </li>
+        <li>
+          When you delete a project, we keep it for <strong>30 days</strong> so it can be restored, then remove it for
+          good. Deleting your account removes all your projects.
+        </li>
+        <li>
+          An SVG may be sent to our server to be checked for unsafe content before it is shown. The check itself
+          doesn’t keep a copy.
         </li>
         <li>
           Your current artwork is kept in your browser’s <strong>session storage</strong>, so it is still there after
@@ -53,8 +65,9 @@ export default function PrivacyPage() {
           automatically after <strong>7 days</strong>.
         </li>
         <li>
-          If you <strong>use AI</strong>, your prompt, the file name and a description of your SVG’s structure (its
-          element names and layout) are sent to Anthropic to generate the animation. We don’t keep your prompt.
+          If you <strong>use AI</strong>, your prompt, your last few prompts for the same artwork and the replies to
+          them, the file name, the current animation and a description of your SVG (its element names, layout and
+          colours) are sent to Anthropic to generate the animation. We don’t keep your prompts.
         </li>
       </ul>
 
@@ -103,7 +116,7 @@ export default function PrivacyPage() {
           <tr><td>Vercel</td><td>Hosting, share-link storage, page analytics</td></tr>
           <tr><td>Clerk</td><td>Sign-in and account management</td></tr>
           <tr><td>Google</td><td>“Continue with Google” sign-in, if you choose it</td></tr>
-          <tr><td>Neon</td><td>Database for accounts, credits and orders</td></tr>
+          <tr><td>Neon</td><td>Database for accounts, projects, credits and orders</td></tr>
           <tr><td>Upstash</td><td>Rate limiting and the free AI allowance</td></tr>
           <tr><td>Polar</td><td>Payments, tax and invoices, as merchant of record</td></tr>
           <tr><td>Anthropic</td><td>Generating animations from AI prompts</td></tr>
@@ -125,6 +138,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Account information: until you delete your account.</li>
         <li>Order and payment records: as long as needed for accounting, tax and dispute handling.</li>
+        <li>Projects: until you delete them, plus 30 days.</li>
         <li>Share links: 7 days.</li>
         <li>Guest allowance cookie and rate-limit records: up to 24 hours.</li>
       </ul>

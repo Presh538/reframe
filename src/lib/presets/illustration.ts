@@ -53,7 +53,7 @@ export const illustrationPresets: Preset[] = [
         @keyframes rf-wave { 0%,100% { transform: skewX(0) translateX(0) } 25% { transform: skewX(4deg) translateX(4px) } 75% { transform: skewX(-4deg) translateX(-4px) } }
       `)
       B.targets(el, p.scope).forEach((e, i) => {
-        const delay = p.delay + i * 0.15
+        const delay = p.delay + (i * 0.15) / p.speed
         B.anim(e, `rf-wave ${d} ${delay.toFixed(3)}s infinite ease-in-out`, delay)
       })
     },
@@ -79,7 +79,7 @@ export const illustrationPresets: Preset[] = [
       B.allTargets(el).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.05   // tight 50 ms stagger
+        const delay = p.delay + (i * 0.05) / p.speed   // tight 50 ms stagger
         const kf = p.direction === 'out' ? 'rf-ss-out' : 'rf-ss-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both`, delay)
       })
@@ -110,7 +110,7 @@ export const illustrationPresets: Preset[] = [
             75%     { transform: translate(-${xAmt}px, -${yAmt}px) }
           }
         `)
-        const delay = p.delay + i * 0.3
+        const delay = p.delay + (i * 0.3) / p.speed
         B.anim(e, `${kfName} ${dur}s ${delay.toFixed(3)}s infinite ease-in-out`, delay)
       })
     },
@@ -173,7 +173,7 @@ export const illustrationPresets: Preset[] = [
       `)
       B.targets(el, p.scope).forEach((e, i) => {
         e.style.transformOrigin = 'center'
-        const delay = p.delay + i * 0.09
+        const delay = p.delay + (i * 0.09) / p.speed
         const kf = p.direction === 'out' ? 'rf-hue-out' : 'rf-hue-in'
         B.anim(e, `${kf} ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p, true)} both ${B.ease(p)}`, delay)
       })
@@ -196,7 +196,7 @@ export const illustrationPresets: Preset[] = [
       B.allTargets(el).forEach((e, i) => {
         e.style.transformOrigin = 'center'
         e.style.willChange = 'transform, opacity'
-        const delay = p.delay + i * 0.11
+        const delay = p.delay + (i * 0.11) / p.speed
         B.anim(e, `rf-stag ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
       })
     },

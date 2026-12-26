@@ -8,6 +8,8 @@
  * https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary
  */
 
+import { WarningCircleIcon } from '@phosphor-icons/react/ssr'
+import { Button } from '@/components/ui/Button'
 import { Component, type ReactNode, type ErrorInfo } from 'react'
 import { withPostHog } from '@/lib/posthog-client'
 
@@ -72,16 +74,7 @@ export class ErrorBoundary extends Component<Props, State> {
           }}
         >
           {/* Icon */}
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" stroke="#e5e5e5" strokeWidth="1.5" />
-            <path
-              d="M12 8v4M12 16h.01"
-              stroke="#AFAFAF"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <WarningCircleIcon size={40} color="#AFAFAF" aria-hidden="true" />
 
           <div style={{ textAlign: 'center', maxWidth: 320, display: 'flex', flexDirection: 'column', gap: 6 }}>
             <p style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#222', lineHeight: '22px' }}>
@@ -92,26 +85,7 @@ export class ErrorBoundary extends Component<Props, State> {
             </p>
           </div>
 
-          <button
-            onClick={this.handleReset}
-            style={{
-              marginTop: 4,
-              background: '#F97316',
-              color: 'white',
-              border: 'none',
-              borderRadius: 74,
-              padding: '10px 20px',
-              fontSize: 14,
-              fontWeight: 500,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-              transition: 'opacity 0.15s',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.opacity = '0.88')}
-            onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
-          >
-            Try again
-          </button>
+          <Button variant="primary" onClick={this.handleReset}>Try again</Button>
         </div>
       )
     }

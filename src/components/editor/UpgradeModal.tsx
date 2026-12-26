@@ -1,5 +1,8 @@
 'use client'
 
+import { CheckIcon } from '@phosphor-icons/react/ssr'
+import { Button, CloseButton } from '@/components/ui/Button'
+import { Segmented } from '@/components/ui/Segmented'
 import { SignInButton, useAuth } from '@clerk/nextjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
@@ -69,6 +72,7 @@ const PLANS: Plan[] = [
     meta: ['per month', 'billed monthly'],
     features: [
       'Unlimited clean exports of any artwork',
+      'Unlimited saved projects',
       'GIF, WebM, Lottie and animated SVG',
       '300 AI generations a month',
       'Cancel anytime, access runs to the period end',
@@ -99,6 +103,9 @@ const PLANS: Plan[] = [
 const LEAD: Record<UpgradeRequestSource, string> = {
   export: 'project',
   header: 'pro',
+  projects: 'pro',
+  pricing_pass: 'project',
+  pricing_pro: 'pro',
   ai_out_of_credits: 'pro',
   ai_guest_limit: 'pro',
 }
@@ -130,17 +137,6 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
     // A failure belongs to the plan it happened on, not to the next one.
     setError('')
   }, [])
-
-  // Left/right arrows move between tabs, as a tablist is expected to.
-  const onTabKeyDown = useCallback((event: React.KeyboardEvent) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-    event.preventDefault()
-    const index = plans.findIndex((candidate) => candidate.id === planId)
-    const next = event.key === 'ArrowRight' ? index + 1 : index - 1
-    const target = plans[(next + plans.length) % plans.length]
-    selectPlan(target.id)
-    document.getElementById(`upgrade-tab-${target.id}`)?.focus()
-  }, [planId, plans, selectPlan])
 
   useEffect(() => onReturnToPage(() => setBusy(false)), [])
 
@@ -185,9 +181,7 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
         exit={{ opacity: 0, y: -8, scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
       >
-        <button ref={closeRef} type="button" className={modalSurfaceStyles.close} onClick={onClose} aria-label="Close">
-          <img src="/figma-icons/xmark.svg" alt="" width={24} height={24} />
-        </button>
+        <CloseButton ref={closeRef} className={modalSurfaceStyles.close} onClick={onClose} />
 
         <div className={styles.head}>
           <div className={styles.titleRow}>
@@ -197,29 +191,15 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
           <p className={styles.lede}>{plan.lede}</p>
         </div>
 
-        <div className={styles.tabs} role="tablist" aria-label="Choose a plan">
-          {plans.map((candidate) => {
-            const selected = candidate.id === plan.id
-            return (
-              <button
-                key={candidate.id}
-                id={`upgrade-tab-${candidate.id}`}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls="upgrade-panel"
-                tabIndex={selected ? 0 : -1}
-                className={`${styles.tab} ${selected ? styles.tabActive : ''}`}
-                onClick={() => selectPlan(candidate.id)}
-                onKeyDown={onTabKeyDown}
-              >
-                {candidate.tab}
-              </button>
-            )
-          })}
-        </div>
+        <Segmented
+          label="Choose a plan"
+          options={plans.map(({ id, tab }) => ({ value: id, label: tab }))}
+          value={plan.id}
+          onChange={selectPlan}
+          panelId="upgrade-panel"
+        />
 
-        <div id="upgrade-panel" role="tabpanel" aria-labelledby={`upgrade-tab-${plan.id}`} className={styles.panel}>
+        <div id="upgrade-panel" role="tabpanel" aria-labelledby={`upgrade-panel-tab-${plan.id}`} className={styles.panel}>
           <div className={styles.priceRow}>
             <p className={styles.price}>{plan.price}</p>
             <div className={styles.priceMeta}>
@@ -231,7 +211,7 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
           <ul className={styles.features}>
             {plan.features.map((feature) => (
               <li key={feature} className={styles.feature}>
-                <img src="/figma-icons/check-small.svg" alt="" width={12} height={12} />
+                <CheckIcon size={14} aria-hidden="true" />
                 {feature}
               </li>
             ))}
@@ -241,12 +221,12 @@ export function UpgradeModal({ source, onClose }: { source: UpgradeRequestSource
         {error && <p className={styles.error} role="alert">{error}</p>}
 
         {isSignedIn ? (
-          <button type="button" className={styles.cta} onClick={buy} disabled={busy}>
+          <Button variant="primary" size="lg" block onClick={buy} busy={busy}>
             {busy ? 'Opening checkout…' : plan.cta}
-          </button>
+          </Button>
         ) : (
           <SignInButton mode="modal">
-            <button type="button" className={styles.cta} onClick={chooseSignedOut}>{plan.cta}</button>
+            <Button variant="primary" size="lg" block onClick={chooseSignedOut}>{plan.cta}</Button>
           </SignInButton>
         )}
 

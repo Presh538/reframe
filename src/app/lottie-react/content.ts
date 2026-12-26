@@ -14,7 +14,8 @@ export const config: LandingConfig = {
   h1: 'How to use a Lottie animation in React',
   heroSubhead:
     'A short, working guide to lottie-react version 3: install it, render an animation, control playback, and play it when it scrolls into view. It works in Vite, Create React App and the Next.js App Router. Don’t have a Lottie file yet? Make one from any SVG in Reframe.',
-  primaryCta: 'Make a Lottie file from an SVG →',
+  primaryCta: 'Make a Lottie file from an SVG',
+  art: { sample: 'player', caption: 'Try “Move the bars like the song is playing.”' },
   howHeading: 'The four steps',
   howSubhead: 'From an SVG to an animation playing in your React app.',
   steps: [

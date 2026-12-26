@@ -14,7 +14,7 @@ import { useEffect } from 'react'
  */
 const EVENT = 'reframe:upgrade-requested'
 
-export type UpgradeRequestSource = 'ai_out_of_credits' | 'ai_guest_limit' | 'export' | 'header'
+export type UpgradeRequestSource = 'ai_out_of_credits' | 'ai_guest_limit' | 'export' | 'header' | 'projects' | 'pricing_pass' | 'pricing_pro'
 
 export function requestUpgrade(source: UpgradeRequestSource) {
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { source } }))

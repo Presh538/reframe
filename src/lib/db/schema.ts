@@ -4,6 +4,7 @@ import {
   boolean,
   char,
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -17,6 +18,7 @@ import {
 
 type JsonObject = Record<string, unknown>
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true })
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' })
 
 export const appUsers = pgTable('app_user', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -303,6 +305,28 @@ export const renderJobs = pgTable('render_job', {
   check('render_job_height_check', sql`${table.height} between 1 and 4096`),
   check('render_job_fps_check', sql`${table.fps} between 1 and 120`),
   check('render_job_duration_check', sql`${table.durationMs} between 1 and 60000`),
+])
+
+/**
+ * Someone's saved work. The artwork is kept compressed, in the row rather than
+ * in Blob storage, so it is private by default and goes when the row goes.
+ */
+export const projects = pgTable('project', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').notNull().references(() => appUsers.id),
+  name: text('name').notNull(),
+  sourceGz: bytea('source_gz').notNull(),
+  state: jsonb('state').$type<JsonObject>().notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  deletedAt: timestamptz('deleted_at'),
+}, (table) => [
+  index('project_user_updated_idx').on(table.userId, table.updatedAt),
+  index('project_deleted_idx').on(table.deletedAt).where(sql`${table.deletedAt} is not null`),
+  check('project_name_check', sql`char_length(${table.name}) between 1 and 120`),
+  check('project_source_size_check', sql`octet_length(${table.sourceGz}) between 1 and 2097152`),
+  check('project_revision_check', sql`${table.revision} > 0`),
 ])
 
 export const accountAccessSnapshots = pgTable('account_access_snapshot', {

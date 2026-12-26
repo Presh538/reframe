@@ -20,10 +20,59 @@
   --text-very-faint:#333333;
   --muted:          #666666;
 
-  /* Accent — orange */
-  --accent:         #F97316;
-  --accent-subtle:  rgba(249, 115, 22, 0.12);
-  --accent-border:  rgba(249, 115, 22, 0.3);
+  /* Accent — the one brand orange */
+  --accent:         #D06523;
+  --accent-subtle:  rgba(208, 101, 35, 0.12);
+  --accent-border:  rgba(208, 101, 35, 0.3);
+
+  /* Surfaces shared by the editor, its dialogs and the projects page. */
+  --ui-text:            #F5F5F7;
+  --ui-text-soft:       #979797;
+  --ui-line:            rgba(255, 255, 255, 0.08);
+  --ui-hover:           rgba(255, 255, 255, 0.06);
+  --ui-field:           #0E0E0F;
+  --ui-tile:            #161616;
+  --ui-tile-hover:      #1B1B1B;
+  --ui-card:            #1B1B1B;
+  --ui-card-shadow:     0 0 0 0.5px rgba(36, 36, 49, 0.64);
+  --ui-modal:           rgb(46, 46, 46);
+  --ui-modal-line:      rgb(36, 36, 49);
+  --ui-modal-shadow:    0 16px 70px rgba(0, 0, 0, 0.5);
+  --ui-backdrop:        rgba(17, 17, 17, 0.9);
+  --ui-popover:         #242424;
+  --ui-popover-shadow:  0 12px 40px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --ui-note:            #E8B48F;
+  --ui-attention:       #F5A623;
+  --ui-error:           #FF9B85;
+  --plan-pill:          rgba(208, 101, 35, 0.16);
+  --plan-text:          #F0A070;
+  --plan-chip-gradient: linear-gradient(150.59deg, #65dbff 25.3%, #f3ff13 103.56%);
+  --overlay-bg:         rgba(39, 39, 39, 0.70);
+  --overlay-button:     #131313;
+  --overlay-hover:      #1B1B1B;
+  --overlay-text:       #C9C9CE;
+  --btn-thumb:          #565656;
+  --tick:               #7FDC9B;
+
+  --canvas-bg:          #0D0D0D;
+  --canvas-dot:         rgba(255, 255, 255, 0.08);
+
+  /* Buttons, chips and sliders (components/ui). These suit the dark top bar,
+     dialogs and pages. Other surfaces set data-buttons, further down. */
+  --btn-primary:              #D06523;
+  --btn-primary-hover:        #E07028;
+  --btn-secondary:            rgba(255, 255, 255, 0.05);
+  --btn-secondary-hover:      rgba(255, 255, 255, 0.09);
+  --btn-secondary-line:       rgba(255, 255, 255, 0.06);
+  --btn-ghost-hover:          rgba(255, 255, 255, 0.06);
+  --btn-text:                 #FFFFFF;
+  --btn-text-quiet:           #979797;
+  --btn-chip:                 #0E0E0F;
+  --btn-chip-hover:           #181818;
+  --btn-chip-selected:        #232323;
+  --btn-chip-line:            inset 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  --btn-chip-text:            #979797;
+  --btn-chip-text-selected:   #E8E8E8;
 
   /* Structural */
   --border:         rgba(255, 255, 255, 0.06);
@@ -35,11 +84,13 @@
 
   /* ── Controls sidebar panel (Preset / Easing / Smooth & Edit) ──
      Dark values below are the existing app defaults, unchanged.
-     Light overrides live under .canvas-bg[data-canvas-theme='light']. */
+     Light overrides live under html[data-theme='light']. */
   --panel-bg:                #1B1B1B;
   --panel-border:             rgba(36,36,49,0.64);
   --panel-divider:            rgba(255,255,255,0.06);
   --panel-label:              #FFFFFF;
+  --tile-bg:                  #0D0D0D;
+  --tile-ring-hover:          rgba(255,255,255,0.28);
 
   --pill-bg:                  rgba(255,255,255,0.05);
   --pill-bg-hover:             rgba(255,255,255,0.1);
@@ -95,6 +146,160 @@
   --filepanel-inner-hover:      rgba(255,255,255,0.08);
 }
 
+/* ── The app's measures ──
+   Compact 30px rows and 12px text, in the editor and on the projects page in
+   either theme. Landing pages have no data-theme and keep their larger pills. */
+html[data-theme] {
+  --gap:            8px;  /* between floating cards, and to the window edge */
+  --panel-w:        216px;
+  --motion-w:       264px;
+  --bar-h:          44px;
+  --card-radius:    18px;  /* half of 36px, so small cards are pills */
+  --btn-radius:     999px; /* buttons, fields, choices and list rows */
+  --btn-font:       12px;
+  --btn-weight:     500;
+  --btn-sm:         28px;
+  --btn-md:         30px;
+  --btn-lg:         34px;
+  --btn-fab:        36px;
+  --btn-gloss:      none;
+  --canvas-dot:     transparent;
+}
+
+/* ── Light theme: white cards on a pale grey canvas ──
+   Set by useAppTheme (lib/theme.ts) on the editor and the projects page. */
+html[data-theme='light'] {
+  color-scheme: light;
+
+  --bg:                 #ECEDEF;
+  --canvas-bg:          #ECEDEF;
+  --surface:            #FFFFFF;
+  --surface-2:          #F3F4F6;
+  --surface-3:          #D5D7DB;
+  --text:               #17171A;
+  --text-soft:          #66666B;
+  --border:             rgba(0, 0, 0, 0.08);
+  --border-strong:      rgba(0, 0, 0, 0.12);
+
+  --ui-text:            #17171A;
+  --ui-text-soft:       #66666B;
+  --ui-line:            rgba(0, 0, 0, 0.08);
+  --ui-hover:           rgba(0, 0, 0, 0.05);
+  --ui-field:           #F3F4F6;
+  --ui-tile:            #FFFFFF;
+  --ui-tile-hover:      #FFFFFF;
+  --ui-card:            #FFFFFF;
+  --ui-card-shadow:     0 1px 2px rgba(0, 0, 0, 0.04);
+  --ui-modal:           #FFFFFF;
+  --ui-modal-line:      transparent;
+  --ui-modal-shadow:    0 16px 60px rgba(0, 0, 0, 0.14);
+  --ui-backdrop:        rgba(226, 227, 230, 0.92);
+  --ui-popover:         #FFFFFF;
+  --ui-popover-shadow:  0 12px 40px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --ui-note:            #8A3F10;
+  --ui-attention:       #9A5B00;
+  --ui-error:           #B3261E;
+  --plan-pill:          #FBE9DD;
+  --plan-text:          #A04410;
+  --plan-chip-gradient: linear-gradient(150.59deg, #0b7494 25.3%, #7a6a00 103.56%);
+  --overlay-bg:         rgba(255, 255, 255, 0.86);
+  --overlay-button:     #F0F1F3;
+  --overlay-hover:      #E6E8EB;
+  --overlay-text:       #3A3A3F;
+
+  --btn-secondary:            #F1F2F4;
+  --btn-secondary-hover:      #E6E8EB;
+  --btn-secondary-line:       transparent;
+  --btn-ghost-hover:          rgba(0, 0, 0, 0.05);
+  --btn-text:                 #17171A;
+  --btn-text-quiet:           #66666B;
+  --btn-chip:                 #F3F4F6;
+  --btn-chip-hover:           #EBECEF;
+  --btn-chip-selected:        #E1E3E7;
+  --btn-chip-line:            none;
+  --btn-chip-text:            #66666B;
+  --btn-chip-text-selected:   #17171A;
+  --btn-thumb:                #8E9096;
+  --tick:                     #2B7D46;
+
+  --panel-bg:                 #FFFFFF;
+  --panel-border:             transparent;
+  --panel-divider:            rgba(0, 0, 0, 0.08);
+  --panel-label:              #17171A;
+
+  --pill-bg:                  #F1F2F4;
+  --pill-bg-hover:            #E6E8EB;
+  --pill-text:                #17171A;
+  --pill-icon-filter:         invert(1);
+
+  --zoom-text:                #55555A;
+  --zoom-divider:             rgba(0, 0, 0, 0.12);
+
+  --selector-bg:              #F3F4F6;
+  --selector-bg-hover:        #EBECEF;
+  --selector-bg-active:       #EBECEF;
+  --selector-border-active:   rgba(0, 0, 0, 0.12);
+  --selector-content:         #17171A;
+
+  --dropdown-bg:              rgba(255, 255, 255, 0.96);
+  --dropdown-shadow:          0 8px 32px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  --dropdown-item-bg-active:  #EEEFF2;
+  --dropdown-item-bg-hover:   #F5F6F7;
+  --dropdown-item-icon:       #85858B;
+  --dropdown-item-icon-active:#17171A;
+  --dropdown-item-text:       #55555A;
+  --dropdown-item-text-active:#17171A;
+
+  --chip-bg:                  #F3F4F6;
+  --chip-bg-hover:            #EBECEF;
+  --chip-bg-active:           #E1E3E7;
+  --chip-text:                #66666B;
+  --chip-text-active:         #17171A;
+  --chip-shadow-active:       none;
+
+  --infobtn-bg:               #FFFFFF;
+  --infobtn-border:           none;
+  --infobtn-shadow:           0 1px 2px rgba(0, 0, 0, 0.04);
+  --infobtn-blur:             none;
+  --infobtn-hover-bg:         #F5F6F7;
+
+  --aibar-bg:                 #FFFFFF;
+  --aibar-text:               #17171A;
+}
+
+/* The floating panel and prompt bar, which follow the theme. */
+[data-buttons='canvas'] {
+  --btn-secondary:            var(--pill-bg);
+  --btn-secondary-hover:      var(--pill-bg-hover);
+  --btn-secondary-line:       transparent;
+  --btn-ghost-hover:          var(--pill-bg-hover);
+  --btn-text:                 var(--pill-text);
+  --btn-text-quiet:           var(--zoom-text);
+  --btn-chip:                 var(--chip-bg);
+  --btn-chip-hover:           var(--chip-bg-hover);
+  --btn-chip-selected:        var(--chip-bg-active);
+  --btn-chip-line:            var(--chip-shadow-active);
+  --btn-chip-text:            var(--chip-text);
+  --btn-chip-text-selected:   var(--chip-text-active);
+}
+
+/* Over artwork: solid, so the words stay readable. */
+[data-buttons='overlay'] {
+  --btn-secondary:            var(--overlay-button);
+  --btn-secondary-hover:      var(--overlay-hover);
+  --btn-text:                 var(--overlay-text);
+}
+
+/* On surfaces whose colours we do not control, such as Clerk's dialog. */
+[data-buttons='inherit'] {
+  --btn-secondary:        color-mix(in srgb, currentColor 9%, transparent);
+  --btn-secondary-hover:  color-mix(in srgb, currentColor 15%, transparent);
+  --btn-secondary-line:   color-mix(in srgb, currentColor 10%, transparent);
+  --btn-ghost-hover:      color-mix(in srgb, currentColor 8%, transparent);
+  --btn-text:             currentColor;
+  --btn-text-quiet:       currentColor;
+}
+
 html,
 body {
   height: 100%;
@@ -108,75 +313,17 @@ body {
 /* ── Dot-grid canvas pattern ── */
 @layer utilities {
   .canvas-bg {
-    background-color: var(--bg);
-    background-image: radial-gradient(circle, rgba(255,255,255,0.08) 1.5px, transparent 1.5px);
+    background-color: var(--canvas-bg);
+    background-image: radial-gradient(circle, var(--canvas-dot) 1.5px, transparent 1.5px);
     background-size: 27px 27px;
   }
 
-  /* Light canvas backdrop — lets users check contrast for SVGs of any
-     color (e.g. white/light artwork that disappears on the dark default) */
-  .canvas-bg[data-canvas-theme='light'] {
-    background-color: #FFFFFF;
-    background-image: radial-gradient(circle, rgba(0,0,0,0.08) 1.5px, transparent 1.5px);
-
-    /* Controls sidebar — matches Figma's light "Modal" spec (node 85:288) */
-    --panel-bg:                #F6F6F6;
-    --panel-border:             rgba(0,0,0,0.06);
-    --panel-divider:            rgba(0,0,0,0.08);
-    --panel-label:              #000000;
-
-    --pill-bg:                  #FFFFFF;
-    --pill-bg-hover:             #F0F0F0;
-    --pill-text:                #000000;
-    --pill-icon-filter:         invert(1);
-
-    --zoom-bg-hover:            #F0F0F0;
-    --zoom-text:                #000000;
-    --zoom-divider:             rgba(0,0,0,0.12);
-
-    --selector-bg:               #EAEAEA;
-    --selector-bg-hover:         #E0E0E0;
-    --selector-bg-active:       #E0E0E0;
-    --selector-border-active:   rgba(0,0,0,0.15);
-    --selector-content:         #000000;
-
-    --dropdown-bg:               rgba(255,255,255,0.92);
-    --dropdown-shadow:          0 4px 24px rgba(0,0,0,0.12), 0 0 0 0.5px rgba(0,0,0,0.08);
-    --dropdown-item-bg-active:  rgba(0,0,0,0.06);
-    --dropdown-item-bg-hover:    rgba(0,0,0,0.04);
-    --dropdown-item-icon:        rgba(0,0,0,0.35);
-    --dropdown-item-icon-active: #000000;
-    --dropdown-item-text:        #666666;
-    --dropdown-item-text-active: #000000;
-
-    --slider-track-bg:          #EAEAEA;
-    --slider-value-text:        #000000;
-
-    --chip-bg:                  #EAEAEA;
-    --chip-bg-hover:              #E2E2E2;
-    --chip-bg-active:            #DADADA;
-    --chip-bg-active-hover:      #D2D2D2;
-    --chip-text:                #6B6B6B;
-    --chip-text-hover:            #222222;
-    --chip-text-active:          #1A1A1A;
-    --chip-shadow-active:        inset 0 0 0 0.5px rgba(0,0,0,0.08);
-
-    /* Info button — matches Figma node 85:361 (flat, no border/blur) */
-    --infobtn-bg:                #EDEDED;
-    --infobtn-border:            none;
-    --infobtn-shadow:            none;
-    --infobtn-blur:              none;
-    --infobtn-hover-bg:          #E2E2E2;
-
-    /* AI prompt bar — matches Figma node 85:371 */
-    --aibar-bg:                  #F6F6F6;
-    --aibar-text:                #333333;
-
-    /* TopBar logo + filename pill — matches Figma node 85:363 */
-    --filepanel-bg:               #F6F6F6;
-    --filepanel-border:          none;
-    --filepanel-blur:             none;
-    --filepanel-inner-hover:      rgba(0,0,0,0.04);
+  /* What the artwork itself sits on: dark for white artwork, light for black. */
+  [data-artboard='light'] {
+    --art-bg: #FAFAFA;
+  }
+  [data-artboard='dark'] {
+    --art-bg: #161617;
   }
 }
 
@@ -228,9 +375,8 @@ body {
 /* ── Focus-visible ring ── */
 @layer base {
   :focus-visible {
-    outline: 2px solid rgba(249, 115, 22, 0.6);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 4px;
   }
 }
 

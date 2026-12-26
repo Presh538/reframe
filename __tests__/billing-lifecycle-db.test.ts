@@ -3,6 +3,9 @@ jest.mock('server-only', () => ({}))
 const mockDb = jest.fn()
 jest.mock('@/lib/db/client', () => ({ getDatabase: () => mockDb() }))
 jest.mock('@/lib/redis', () => ({ getRedis: () => null }))
+const mockRevoke = jest.fn()
+const mockCustomer = jest.fn()
+jest.mock('@/lib/billing/polar', () => ({ getPolarClient: () => ({ subscriptions: { revoke: mockRevoke }, customers: { getStateExternal: mockCustomer } }) }))
 
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -15,6 +18,7 @@ import { getAccountAccess } from '@/lib/billing/entitlements'
 import { grantCredits, releaseAiCredit, reserveAiCredit } from '@/lib/billing/credits'
 import { beginExport, getExportAllowance, refundExport, settleExport } from '@/lib/billing/export-metering'
 import { getCreditBalance } from '@/lib/billing/balance'
+import { endSubscriptions } from '@/lib/billing/provider-reconciliation'
 import { prepareCheckoutIntent, resolveOpenCheckout } from '@/lib/billing/checkout-intent'
 
 jest.setTimeout(30000)
@@ -87,6 +91,25 @@ it('grants a new allowance for a new paid renewal period', async () => {
   await fulfillPaidOrder(order({ id: 'renewal', subscription: { ...order().subscription, currentPeriodStart: nextStart,
     currentPeriodEnd: nextEnd, modifiedAt: new Date('2026-01-02') } }))
   expect(await available()).toBe(600)
+})
+it('stops charging a deleted account, and records what arrives afterwards without granting anything', async () => {
+  await fulfillPaidOrder(order())
+  await db.update(schema.appUsers).set({ status: 'deleted' })
+  mockCustomer.mockResolvedValue({ activeSubscriptions: [{ id: 'subscription' }, { id: 'not-seen-yet' }] })
+  await endSubscriptions(userId)
+  expect(mockRevoke.mock.calls.map(([{ id }]) => id)).toEqual(['subscription', 'not-seen-yet'])
+
+  await syncSubscription(state({ status: 'canceled', endedAt: new Date(), observedAt: new Date('2026-01-04') }))
+  expect((await db.select().from(schema.subscriptions))[0].status).toBe('canceled')
+  await fulfillPaidOrder(order({ id: 'late' }))
+  expect(await available()).toBe(300)
+  await refundOrder(order({ refundedAmount: 1200 }))
+  expect(await available()).toBe(0)
+})
+it('does not ask Polar about someone who never bought anything', async () => {
+  mockCustomer.mockReset()
+  await endSubscriptions(userId)
+  expect(mockCustomer).not.toHaveBeenCalled()
 })
 it('annual allowances are monthly anniversaries, not an upfront annual grant', async () => {
   const yearlyEnd = new Date(start.getTime() + 365 * 86400000)

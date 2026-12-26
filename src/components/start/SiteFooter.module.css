@@ -1,0 +1,13 @@
+/* Sits inside a page that sets --gap and --corner. */
+.footer { display: grid; grid-template-columns: 5fr 7fr; gap: 40px var(--gap); padding: clamp(24px, 3.4vw, 48px); border-radius: var(--corner); background: var(--ui-card); font-size: 14px; line-height: 21px; }
+.about img { display: block; filter: var(--pill-icon-filter); }
+.about p { max-width: 15em; margin: 16px 0 0; font-size: 18px; font-weight: 500; line-height: 24px; letter-spacing: -0.02em; }
+.guides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px var(--gap); }
+.footer h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.footer ul { margin: 0; padding: 0; list-style: none; }
+.footer a { display: inline-block; padding: 3px 0; color: var(--ui-text-soft); text-decoration: none; }
+.footer a:hover { color: var(--ui-text); text-decoration: underline; text-underline-offset: 3px; }
+.legal { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 20px; border-top: 1px solid var(--ui-line); color: var(--ui-text-soft); }
+
+@media (max-width: 899px) { .footer { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) { .guides { grid-template-columns: 1fr 1fr; } }

@@ -1,0 +1,134 @@
+/* The bar shares the page's two edges: --page and --gutter come from .page. */
+.bar {
+  --btn-sm: 36px;
+  --btn-font: 14px;
+  --drop-ease: cubic-bezier(0.2, 0, 0, 1);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--nav);
+}
+/* The bar and its menu are one surface, so a menu reads as the bar growing. */
+.sheet {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--bg);
+  transition: background-color 0.2s, box-shadow 0.28s;
+}
+.bar[data-open] .sheet { border-radius: 0 0 var(--corner) var(--corner); background: var(--ui-card); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.3); }
+.scrim { position: fixed; inset: 0; background: rgba(12, 12, 16, 0.28); opacity: 0; pointer-events: none; transition: opacity 0.28s; }
+.bar[data-open] .scrim { opacity: 1; pointer-events: auto; }
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  box-sizing: content-box;
+  max-width: var(--page);
+  height: var(--nav);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.brand { display: flex; flex: none; align-items: center; gap: 7px; border-radius: 6px; }
+.brand img { filter: var(--pill-icon-filter); }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.links { display: flex; align-items: center; gap: 4px; }
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ui-text);
+  font: 600 15px/20px var(--font-geist-sans), sans-serif;
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.18s, background-color 0.18s;
+}
+.link:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.link svg { transition: transform 0.28s var(--drop-ease); }
+.link[aria-expanded='true'] svg { transform: rotate(180deg); }
+.link[aria-current] { background: var(--btn-ghost-hover); }
+/* While a menu is open, its name stays dark and the others step back. */
+.bar:is([data-open='product'], [data-open='guides']) .link:not([aria-expanded='true'], :hover, :focus-visible) { background: none; color: var(--ui-text-soft); }
+
+.account { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.account .editor { padding: 0 16px; }
+.account .burger { display: none; }
+
+/* ── The menu ── */
+
+.drop { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.28s var(--drop-ease), visibility 0s 0.28s; }
+.bar[data-open] .drop { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.dropInner { box-sizing: content-box; width: calc(100% - 2 * var(--gutter)); max-width: var(--page); min-height: 0; margin: 0 auto; padding: 0 var(--gutter); overflow: hidden; }
+
+.sections { display: none; }
+.panel { display: none; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); padding: 12px 0 32px; }
+.bar[data-open='product'] [data-panel='product'], .bar[data-open='guides'] [data-panel='guides'] { display: grid; animation: arrive 0.32s var(--drop-ease); }
+@keyframes arrive { from { opacity: 0; transform: translateY(-10px); } }
+
+.card {
+  position: relative;
+  display: flex;
+  grid-column: span 3;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 272px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--tile);
+  color: #16161A;
+  text-decoration: none;
+}
+.card[data-dark] { color: #F6F1E7; }
+.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cardArt { flex: 1; min-height: 0; padding: 18px 18px 0; transition: transform 0.4s var(--drop-ease); }
+.cardArt svg { display: block; width: 100%; height: 100%; overflow: visible; animation: appear 0.25s; }
+@keyframes appear { from { opacity: 0; } }
+.cardTitle { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; min-height: 46px; padding: 12px 20px 18px; font-size: 21px; font-weight: 700; line-height: 1.06; letter-spacing: -0.035em; text-wrap: balance; }
+.cardTitle svg { flex: none; transition: transform 0.2s; }
+@media (hover: hover) {
+  .card:hover .cardArt { transform: scale(1.05); }
+  .card:hover .cardTitle svg { transform: translateX(3px); }
+}
+
+.group { grid-column: span 3; padding: 8px 0 0 clamp(8px, 1.6vw, 24px); font-size: 15px; line-height: 20px; }
+.group p { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 24px; letter-spacing: -0.025em; }
+.group ul { margin: 0; padding: 0; list-style: none; }
+.group li a { display: block; padding: 6px 0; border-radius: 6px; color: var(--ui-text-soft); text-decoration: none; transition: color 0.15s; }
+.group li a:hover { color: var(--ui-text); }
+.group a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.more { margin-top: 12px; padding: 0 16px; }
+
+@media (max-width: 1099px) {
+  .card { height: 240px; }
+  .cardTitle { padding-inline: 16px; font-size: 18px; }
+  .group { font-size: 14px; }
+}
+/* One menu for everything. */
+@media (max-width: 899px) {
+  .links { display: none; }
+  .account .burger { display: inline-flex; }
+  .card, .more { display: none; }
+  .bar[data-open] .dropInner { max-height: calc(100dvh - var(--nav)); overflow-y: auto; }
+  .bar[data-open] .sections { display: grid; padding: 8px 0 20px; }
+  .sections a { padding: 7px 0; color: inherit; font-size: 32px; font-weight: 700; line-height: 1.1; letter-spacing: -0.045em; text-decoration: none; }
+  .sections a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+  .bar[data-open] .panel { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 16px; padding: 20px 0; border-top: 1px solid var(--ui-line); animation: none; }
+  .bar[data-open] .panel[data-panel='product'] .group { grid-column: 1 / -1; }
+  .panel[data-panel='product'] ul { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .group { grid-column: auto; padding: 0; }
+  .group li a { padding: 8px 0; }
+}
+@media (max-width: 767px) { .account .editor { display: none; } }
+@media (min-width: 900px) { .bar[data-open='menu'] .drop { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .scrim, .drop, .link svg, .cardArt, .cardTitle svg { transition: none; }
+  .panel, .cardArt *, .bar[data-open] .panel { animation: none !important; }
+}

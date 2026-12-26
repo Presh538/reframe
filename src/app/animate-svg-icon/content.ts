@@ -11,11 +11,12 @@ export const config: LandingConfig = {
   h1: 'Animate an SVG icon',
   heroSubhead:
     'Make a checkmark draw itself, a bell shake or a status dot pulse. Upload the icon, choose a motion made for small artwork, and export animated SVG, Lottie JSON for your interface, or a transparent GIF.',
-  primaryCta: 'Animate an icon free →',
+  primaryCta: 'Animate an icon free',
+  art: { sample: 'toggle', caption: 'Try “Slide the moon across and turn night into day.”' },
   howHeading: 'How to animate an icon',
   howSubhead: 'One icon, one motion, one file.',
   steps: [
-    ['Upload the icon', 'Use any SVG icon, from your own set or an open-source library. It’s checked and cleaned for safety, and we don’t keep a copy.'],
+    ['Upload the icon', 'Use any SVG icon, from your own set or an open-source library. It’s checked and cleaned for safety, and we don’t keep a copy unless you’re signed in.'],
     ['Match the motion to the message', 'Checkmark Draw for success, Wiggle for a notification, Shake for an error, Ping for live status, Loading Spin for a wait.'],
     ['Pick the part that moves', 'Animate the whole icon, its groups or its individual paths. With an AI prompt you can name the part: “shake the clapper, keep the bell still.”'],
     ['Export for your interface', 'Animated SVG when the icon plays by itself, Lottie JSON when your code decides when it plays, GIF for docs and email.'],

@@ -13,7 +13,9 @@ export const LEGAL = {
   contactEmail: 'support@reframeo.com',
   /** Law and courts that govern the Terms. */
   governingLaw: 'the Federal Republic of Nigeria',
-  effectiveDate: '19 September 2026',
+  /** Each page has its own date. Set it to the release day when its wording changes. */
+  privacyEffective: '26 December 2026',
+  termsEffective: '19 September 2026',
 } as const
 
 export function hasPlaceholders(): string[] {

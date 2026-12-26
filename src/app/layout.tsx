@@ -6,8 +6,8 @@ import { SpeedInsights } from '@vercel/speed-insights/next'
 import { ToastProvider }     from '@/components/ui/Toast'
 import { PostHogProvider }    from '@/components/providers/PostHogProvider'
 import { FREE_CLEAN_EXPORTS_PER_MONTH, PRICE, PROJECT_PASS_DAYS } from '@/lib/billing/offer'
-import { IS_IT_FREE } from '@/lib/seo/offer-copy'
 import { AuthProvider }       from '@/components/providers/AuthProvider'
+import { THEME_SCRIPT } from '@/lib/theme-script'
 import './globals.css'
 
 const APP_URL  = process.env.NEXT_PUBLIC_APP_URL ?? 'https://reframeo.com'
@@ -182,10 +182,9 @@ const jsonLd = {
       logo:       `${APP_URL}/logo.svg`,
       featureList: [
         'AI animation prompts — describe the motion in plain English and AI applies it',
-        '6 hand-tuned presets, plus 35 animation styles the AI chooses from',
+        '35 ready-made animation styles',
         'Export animated SVG as GIF',
         'Export as WebM video',
-        'Export as CSS animation (coming soon)',
         'Export as Lottie JSON',
         'Transparent background GIF',
         'Adjustable quality and frame rate on export',
@@ -210,96 +209,19 @@ const jsonLd = {
       name: APP_NAME,
       url: APP_URL,
       logo: `${APP_URL}/logo.svg`,
+      description: 'Maker of Reframe, the online SVG animator at reframeo.com. Not affiliated with other products called Reframe.',
+      sameAs: ['https://www.producthunt.com/products/reframe-3'],
     },
 
-    // ── How-to (strong signal for AI "how do I…" answers) ──────────
+    // ── The site: gives search results its name ────────────────────
     {
-      '@type': 'HowTo',
-      name: 'How to animate an SVG online with Reframe',
-      description: 'Animate any SVG in seconds — with an AI prompt or a preset — and export it.',
-      totalTime: 'PT1M',
-      step: [
-        {
-          '@type': 'HowToStep',
-          position: 1,
-          name: 'Upload your SVG',
-          text: 'Drag and drop any SVG file into Reframe, or pick the example to start.',
-        },
-        {
-          '@type': 'HowToStep',
-          position: 2,
-          name: 'Describe it with AI or choose a preset',
-          text: 'Type how you want it to move in plain English and let AI animate it, or pick one of the presets.',
-        },
-        {
-          '@type': 'HowToStep',
-          position: 3,
-          name: 'Fine-tune the motion',
-          text: 'Adjust speed, easing, delay and which elements animate until it feels right.',
-        },
-        {
-          '@type': 'HowToStep',
-          position: 4,
-          name: 'Export or share',
-          text: 'Export as GIF, WebM, or Lottie JSON, or copy a shareable preview link.',
-        },
-      ],
-    },
-
-    // ── FAQ (extracted directly by Google + AI chat answers) ───────
-    {
-      '@type': 'FAQPage',
-      '@id': `${APP_URL}/#faq`,
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: 'Can I animate an SVG using AI?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Yes. Reframe has an AI prompt bar — describe the motion you want in plain English (for example, “make the logo bounce in slowly”) and the AI picks and tunes the animation for you. No timeline or code needed.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'What is Reframe?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Reframe (reframeo.com) is a free online SVG animator. It combines an AI prompt that chooses from 35 animation styles, one-click presets, and fine-grained speed/easing controls, then exports to GIF, WebM, or Lottie — no code or After Effects required.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Is Reframe free to use?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: IS_IT_FREE,
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'What formats can I export my animation to?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Reframe exports as an animated SVG file, GIF (including transparent background), WebM video, and Lottie JSON, with adjustable quality and frame rate. CSS export is coming soon.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Can I use animations made with Reframe commercially?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Yes. You keep all rights to the SVGs you upload and the animations you create, so you can use them in commercial work, client projects and products you sell, as long as you have the rights to the original SVG. Reframe doesn’t claim ownership or ask for credit.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Do I need After Effects or coding to animate an SVG?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'No. Reframe is a no-code tool. You can animate an SVG with a plain-English AI prompt or a one-click preset directly in your browser — no After Effects, Lottie plugins, or coding required.',
-          },
-        },
-      ],
+      '@type': 'WebSite',
+      '@id': `${APP_URL}/#website`,
+      name: APP_NAME,
+      alternateName: ['Reframe SVG Animator', 'reframeo.com'],
+      url: APP_URL,
+      inLanguage: 'en',
+      publisher: { '@id': `${APP_URL}/#org` },
     },
   ],
 }
@@ -310,8 +232,9 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className={GeistSans.className}>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* JSON-LD — structured data for Google rich results and AI search tools */}
         <script
           type="application/ld+json"

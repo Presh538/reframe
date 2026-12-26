@@ -1,0 +1,27 @@
+.box { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+
+.outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: 6px;
+}
+
+.outline[data-chosen] { border: 1.5px solid var(--accent); }
+
+.outline span {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: -1.5px;
+  max-width: 160px;
+  overflow: hidden;
+  padding: 0 7px;
+  border-radius: var(--btn-radius);
+  background: var(--accent);
+  color: #fff;
+  font: 500 11px/18px var(--font-geist-sans), sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

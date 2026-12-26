@@ -32,7 +32,6 @@ const RequestSchema = z.object({
 
 // ── POST handler ──────────────────────────────────────────────────
 export async function POST(request: Request) {
-  const ip = (request.headers.get('x-forwarded-for') ?? '').split(',')[0]?.trim() || 'unknown'
   let rateLimit
   try {
     rateLimit = await checkRateLimit(request, { name: 'share-create', limit: 5, window: '10 m' })
@@ -67,7 +66,7 @@ export async function POST(request: Request) {
     // Size errors are the user's fault (413); anything else is a server/storage issue (500).
     const status  = isSize ? 413 : 500
     if (status === 500) {
-      console.error('[share] createShare failed', { ip, error: message })
+      console.error('[share] createShare failed', { error: message })
       // Don't leak storage/config details to the client
       return err('Couldn’t create a share link right now. Please try again.', 500)
     }
@@ -81,7 +80,7 @@ export async function POST(request: Request) {
   // Fire analytics after the response is sent — never blocks or crashes the route
   after(() => {
     try {
-      getPostHogClient()?.capture({ distinctId: `server_${ip}`, event: 'share_created' })
+      getPostHogClient()?.capture({ distinctId: 'server_share', event: 'share_created' })
     } catch { /* non-critical */ }
   })
 

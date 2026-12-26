@@ -14,6 +14,7 @@
  */
 
 import { animatedElements, computeCycleDuration } from '@/lib/svg/animate'
+import { addBackground } from '@/lib/svg/artwork'
 import { triggerDownload } from './css'
 import { makeSelfLooping } from './loop'
 
@@ -32,9 +33,10 @@ const XLINK_NS = 'http://www.w3.org/1999/xlink'
  * screen, including any tuning applied since the file was opened. With `loop`
  * the file repeats by itself, as the editor does.
  */
-export function buildAnimatedSvg(svgEl: SVGSVGElement, { loop = false } = {}): string {
+export function buildAnimatedSvg(svgEl: SVGSVGElement, { loop = false, background = null }: { loop?: boolean; background?: string | null } = {}): string {
   // Clone so the live preview is never mutated by an export.
   const clone = svgEl.cloneNode(true) as SVGSVGElement
+  addBackground(clone, background)
 
   // The preview is often paused or finished by the time someone exports. That
   // state is inline, and copied as is it gives a file stuck on its first frame.
@@ -72,7 +74,7 @@ export function buildAnimatedSvg(svgEl: SVGSVGElement, { loop = false } = {}): s
   return `<?xml version="1.0" encoding="UTF-8"?>\n${clone.outerHTML}\n`
 }
 
-export function exportAnimatedSvg(svgEl: SVGSVGElement, presetId: string, loop = false): void {
-  const markup = buildAnimatedSvg(svgEl, { loop })
+export function exportAnimatedSvg(svgEl: SVGSVGElement, presetId: string, loop = false, background: string | null = null): void {
+  const markup = buildAnimatedSvg(svgEl, { loop, background })
   triggerDownload(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }), `reframe-${presetId}.svg`)
 }

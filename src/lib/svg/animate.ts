@@ -180,6 +180,15 @@ export function animateElement(el: SVGElement, animation: string, origDelay = 0)
 }
 
 /**
+ * Drops the presets' `will-change`. A moving element gets its own layer without
+ * it, while keeping it on makes the browser show artwork that has stopped as a
+ * scaled-up, blurry picture of an earlier frame.
+ */
+export function sharpenAtRest(svgEl: SVGSVGElement): void {
+  animatedElements(svgEl).forEach(el => { el.style.willChange = '' })
+}
+
+/**
  * Strips all reframe-injected animations and styles from an SVG element.
  * Handles both CSS-animation elements and SVG-native clipPath elements
  * (used by the Fill Reveal preset).

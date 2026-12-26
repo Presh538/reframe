@@ -1,5 +1,6 @@
 'use client'
 
+import { CloseButton } from '@/components/ui/Button'
 import { useRef } from 'react'
 import { motion } from 'motion/react'
 import { AccountBilling } from './AccountBilling'
@@ -47,9 +48,7 @@ export function BillingModal({ onClose }: { onClose: () => void }) {
         exit={{ opacity: 0, y: -8, scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
       >
-        <button ref={closeRef} type="button" className={modalSurfaceStyles.close} onClick={onClose} aria-label="Close">
-          <img src="/figma-icons/xmark.svg" alt="" width={24} height={24} />
-        </button>
+        <CloseButton ref={closeRef} className={modalSurfaceStyles.close} onClick={onClose} />
 
         <AccountBilling />
       </motion.div>

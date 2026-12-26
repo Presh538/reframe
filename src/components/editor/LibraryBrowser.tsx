@@ -12,6 +12,7 @@
  * exactly as if the user had uploaded the file themselves.
  */
 
+import { XIcon } from '@phosphor-icons/react/ssr'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
@@ -260,9 +261,7 @@ export function LibraryBrowser({
               onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.12)')}
               onMouseLeave={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.07)')}
             >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path d="M1 1L13 13M13 1L1 13" stroke="#888888" strokeWidth="2" strokeLinecap="round"/>
-              </svg>
+              <XIcon size={14} aria-hidden="true" />
             </button>
           )}
         </div>

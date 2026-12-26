@@ -1,3 +1,5 @@
+import { EDITOR_PATH } from '@/lib/routes'
+import { buttonClass } from '@/components/ui/Button'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { LANDING_PAGES } from '@/lib/seo/pages'
@@ -32,25 +34,13 @@ export default function NotFound() {
       }}
     >
       <div style={{ maxWidth: 420, textAlign: 'center' }}>
-        <p style={{ margin: 0, fontSize: 13, letterSpacing: 2, color: '#D06523' }}>404</p>
+        <p style={{ margin: 0, fontSize: 13, letterSpacing: 2, color: 'var(--accent)' }}>404</p>
         <h1 style={{ margin: '12px 0 8px', fontSize: 24, fontWeight: 600 }}>This page doesn’t exist</h1>
         <p style={{ margin: '0 0 24px', fontSize: 15, lineHeight: 1.5, color: 'rgba(255,255,255,0.55)' }}>
           The link may be old or mistyped. You can head straight to the animator, or pick a guide.
         </p>
-        <Link
-          href="/"
-          style={{
-            display: 'inline-block',
-            padding: '11px 20px',
-            borderRadius: 999,
-            background: '#D06523',
-            color: '#fff',
-            fontSize: 14,
-            fontWeight: 500,
-            textDecoration: 'none',
-          }}
-        >
-          Open the animator →
+        <Link href={EDITOR_PATH} className={buttonClass({ variant: 'primary' })}>
+          Open the animator
         </Link>
         <nav aria-label="Guides" style={{ marginTop: 28 }}>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px 16px' }}>
