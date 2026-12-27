@@ -4,8 +4,8 @@ import { CaretRightIcon, CheckIcon, MagnifyingGlassIcon, SidebarSimpleIcon, XIco
 import Link from 'next/link'
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { Button } from '@/components/ui/Button'
-import { SPRING } from '@/lib/motion'
+import { Button, CloseButton } from '@/components/ui/Button'
+import { SHEET, SPRING } from '@/lib/motion'
 import { CATEGORIES, PRESETS } from '@/lib/presets'
 import { useEditorStore } from '@/lib/store/editor'
 import type { PresetCategory } from '@/types'
@@ -14,7 +14,16 @@ import styles from './Panel.module.css'
 import { PresetIcon } from './PresetIcon'
 
 /** Left of the canvas: choose the animation. Folds down to the logo. */
-export function PresetsPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+export function PresetsPanel({ open, onToggle, sheet = false }: { open: boolean; onToggle: () => void; /** Over the lower half of a phone. */ sheet?: boolean }) {
+  if (sheet) {
+    return (
+      <motion.div className={layoutStyles.presets} data-buttons="canvas" {...SHEET}>
+        <section className={`${styles.card} ${styles.sheet}`} aria-label="Presets">
+          <PresetList end={<CloseButton onClick={onToggle} />} />
+        </section>
+      </motion.div>
+    )
+  }
   const label = open ? 'Hide presets' : 'Show presets'
   return (
     <motion.div
@@ -41,7 +50,7 @@ export function PresetsPanel({ open, onToggle }: { open: boolean; onToggle: () =
   )
 }
 
-function PresetList() {
+function PresetList({ end }: { /** After the search field. */ end?: ReactNode }) {
   const hasFile = useEditorStore(s => s.svgSource !== null)
   const activeId = useEditorStore(s => s.activePresetId)
   const plan = useEditorStore(s => s.customAnimationPlan)
@@ -83,6 +92,7 @@ function PresetList() {
 
   return (
     <div style={{ display: 'contents' }} onKeyDown={step}>
+      <div className={styles.searchRow}>
       <div className={styles.search}>
         <MagnifyingGlassIcon size={14} aria-hidden="true" />
         <input
@@ -101,6 +111,8 @@ function PresetList() {
         {query && (
           <button type="button" className={styles.clear} aria-label="Clear search" onClick={clear}><XIcon size={12} aria-hidden="true" /></button>
         )}
+      </div>
+      {end}
       </div>
       <div ref={listRef} className={`${styles.list} scrollbar-thin`}>
         {plan && !words && (

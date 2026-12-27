@@ -5,7 +5,8 @@ const nextConfig = {
   devIndicators: false,
 
   // Load only the icons in use, which keeps `next dev` quick.
-  experimental: { optimizePackageImports: ['@phosphor-icons/react/ssr'] },
+  // Each language has its own root layout, so the 404 page needs a file of its own (src/app/global-not-found.tsx).
+  experimental: { optimizePackageImports: ['@phosphor-icons/react/ssr'], globalNotFound: true },
 
   // Strict mode catches subtle bugs early
   reactStrictMode: true,

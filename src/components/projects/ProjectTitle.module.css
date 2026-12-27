@@ -33,9 +33,13 @@
 }
 
 .title input:hover { background: var(--ui-hover); }
+.title:focus-within { font-size: var(--field-font, 12px); }
 .title input:focus { background: var(--ui-field); box-shadow: 0 0 0 1.5px var(--accent); }
 
 /* Leaves room for the longest saving message beside it. */
 @media (max-width: 1000px) {
   .title { max-width: 104px; }
 }
+[data-phone] .title { max-width: none; }
+/* Too narrow to read any of it. */
+@container topbar (max-width: 330px) { [data-phone] .title { display: none; } }

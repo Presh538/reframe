@@ -9,7 +9,8 @@ import { ArtworkPreview, useCanAnimateOnHover } from '@/components/ui/ArtworkPre
 import { Segmented } from '@/components/ui/Segmented'
 import { trackHomeAction, trackLibraryItemSelected } from '@/lib/analytics'
 import { getPresetsByCategory, type Preset } from '@/lib/presets'
-import { EDITOR_PATH } from '@/lib/routes'
+import type { SiteCopy } from '@/content/en'
+import { editorPath, fill, type Locale } from '@/lib/i18n'
 import { loadSample, warmEditor } from '@/lib/start/open'
 import { getSample, styleLook } from '@/lib/start/samples'
 import { STYLE_ART, type StyleArt } from '@/lib/start/style-art'
@@ -36,7 +37,7 @@ const SETS = (['Logo', 'Icon', 'Illustration', 'UI'] satisfies SetName[]).map(na
 }))
 
 /** All the styles, a set at a time. They play only while they can be seen. */
-export function StyleGallery() {
+export function StyleGallery({ locale, copy }: { locale: Locale; copy: SiteCopy['styles'] }) {
   const router = useRouter()
   const boxRef = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(false)
@@ -52,16 +53,16 @@ export function StyleGallery() {
   const open = (preset: Preset, art: StyleArt) => {
     loadSample(art, styleLook(preset.id, art))
     trackLibraryItemSelected({ itemId: preset.id, itemName: preset.name, category: 'style', source: 'start' })
-    router.push(EDITOR_PATH)
+    router.push(editorPath(locale))
   }
 
   return (
     <>
       <div className={styles.styleTabs}>
         <Segmented
-          label="Style sets"
+          label={copy.label}
           panelId={PANEL}
-          options={SETS.map(({ name }) => ({ value: name, label: name }))}
+          options={SETS.map(({ name }) => ({ value: name, label: copy.sets[name] }))}
           value={current}
           onChange={name => { setCurrent(name); trackHomeAction({ action: `styles:${name.toLowerCase()}` }) }}
         />
@@ -77,7 +78,7 @@ export function StyleGallery() {
                     type="button"
                     data-icon-row
                     className={styles.style}
-                    aria-label={`Open the ${preset.name} style in the editor`}
+                    aria-label={fill(copy.open, { name: preset.name })}
                     onPointerEnter={warmEditor}
                     onClick={() => open(preset, art)}
                   >
@@ -90,8 +91,8 @@ export function StyleGallery() {
               ))}
               {left > 0 && (
                 <li className={styles.ownCell} data-span={left}>
-                  <Link href={EDITOR_PATH} data-track="styles:own" className={styles.own}>
-                    <span><strong>Or describe your own</strong>The AI makes it for your drawing.</span>
+                  <Link href={editorPath(locale)} data-track="styles:own" className={styles.own}>
+                    <span><strong>{copy.own}</strong>{copy.ownText}</span>
                     <ArrowRightIcon size={20} aria-hidden="true" />
                   </Link>
                 </li>

@@ -54,15 +54,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           from { transform: rotate(0deg); }
           to   { transform: rotate(360deg); }
         }
+        .rf-toasts { bottom: calc(var(--bar-h, 44px) + 124px); }
+        /* A phone's lower half holds the controls, so they go under the top bar. */
+        @media (max-width: 767px), (max-height: 480px) { .rf-toasts { top: 64px; bottom: auto; } }
       `}</style>
 
       {/* Toast container — above the bottom bar and the open AI prompt */}
       <div
+        className="rf-toasts"
         style={{
           position: 'fixed',
           left: '50%',
           transform: 'translateX(-50%)',
-          bottom: 'calc(var(--bar-h, 44px) + 124px)',
+          width: 'max-content',
+          maxWidth: 'calc(100vw - 24px)',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
@@ -94,7 +99,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 fontSize: 12,
                 fontWeight: 500,
                 letterSpacing: '-0.01em',
-                whiteSpace: 'nowrap',
                 boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
                 fontFamily: 'inherit',
               }}

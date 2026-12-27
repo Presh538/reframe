@@ -41,7 +41,7 @@ export function SaveStatus() {
     if (!CLERK_CONFIGURED) return null
     return (
       <SignInButton mode="modal">
-        <Button variant="ghost" size="sm" onClick={forgetSignInIntent}>Not saved. Sign in to save</Button>
+        <Button variant="ghost" size="sm" className={styles.signIn} onClick={forgetSignInIntent}>Not saved. Sign in to save</Button>
       </SignInButton>
     )
   }
@@ -58,9 +58,9 @@ export function SaveStatus() {
   const act = (action: () => void) => () => { setOpen(false); action() }
   return (
     <div className={styles.wrap} ref={wrapRef}>
-      <Button variant="ghost" size="sm" className={styles.attention} aria-expanded={open} onClick={() => setOpen(value => !value)}>
+      <Button variant="ghost" size="sm" className={styles.attention} aria-label="Not saved" aria-expanded={open} onClick={() => setOpen(value => !value)}>
         <WarningCircleIcon size={14} aria-hidden="true" />
-        Not saved
+        <span>Not saved</span>
       </Button>
       {open && (
         <div className={styles.card} role="dialog" aria-label="Not saved">

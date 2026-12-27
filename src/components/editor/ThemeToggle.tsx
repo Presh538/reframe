@@ -12,12 +12,16 @@ import type { AppTheme } from '@/lib/theme'
 export function ThemeToggle({
   theme,
   onChange,
+  toLight = 'Switch to the light theme',
+  toDark = 'Switch to the dark theme',
 }: {
   theme: AppTheme
   onChange: (theme: AppTheme) => void
+  toLight?: string
+  toDark?: string
 }) {
   const nextTheme: AppTheme = theme === 'dark' ? 'light' : 'dark'
-  const label = `Switch to the ${nextTheme} theme`
+  const label = nextTheme === 'light' ? toLight : toDark
 
   return (
     <Button variant="ghost" size="sm" iconOnly aria-label={label} title={label} onClick={() => onChange(nextTheme)}>

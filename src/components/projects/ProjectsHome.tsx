@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, buttonClass } from '@/components/ui/Button'
+import { Button } from '@/components/ui/Button'
 import { SignInButton, useAuth } from '@clerk/nextjs'
 import { AnimatePresence } from 'motion/react'
 import { PlusIcon } from '@phosphor-icons/react/ssr'
@@ -9,21 +9,39 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AuthControl } from '@/components/editor/AuthControl'
 import { UpgradeModal } from '@/components/editor/UpgradeModal'
+import { Segmented } from '@/components/ui/Segmented'
 import { useToast } from '@/components/ui/Toast'
 import { forgetSignInIntent } from '@/lib/billing/resume'
-import { createProject, deleteProject, fetchProject, fetchProjects, restoreProject, updateProject } from '@/lib/projects/client'
+import { createProject, deleteProject, fetchProject, fetchProjects, ProjectError, restoreProject, updateProject } from '@/lib/projects/client'
 import type { ProjectSummary } from '@/lib/projects/format'
 import { closeProject, flushProject, forgetProject } from '@/lib/projects/session'
 import { clearDraft } from '@/lib/store/draft'
 import { EDITOR_PATH } from '@/lib/routes'
 import { passFileToEditor } from '@/lib/store/incoming-file'
 import { useAppTheme } from '@/lib/theme'
+import { useTouch } from '@/lib/viewport'
 import { validateSvgFile } from '@/lib/svg/sanitize'
 import { ProjectCard } from './ProjectCard'
+import { TemplateCard, TEMPLATES } from './TemplateCard'
 import styles from './ProjectsHome.module.css'
 
 const CLERK_CONFIGURED = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
 const UNDO_MS = 8000
+
+const PANEL = 'projects-panel'
+const TABS = [{ value: 'projects', label: 'Projects' }, { value: 'templates', label: 'Templates' }] as const
+type Tab = (typeof TABS)[number]['value']
+
+/** Shown beside the first tile until there are projects: with it, two rows of four. */
+const STARTERS = ['bloom', 'loader', 'toggle', 'payment', 'hey', 'planet', 'player']
+  .map(id => TEMPLATES.find(({ sample }) => sample.id === id)!)
+
+/** Only the first two can be the reader's connection. */
+const FAILURES = {
+  offline: 'We couldn’t reach Reframe. Check your connection and try again.',
+  slow: 'Signing in is taking too long. Check your connection and try again.',
+  server: 'This is a problem on our side, not your connection. Please try again in a few minutes.',
+}
 
 export function ProjectsHome() {
   useAppTheme()
@@ -44,8 +62,10 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 function ProjectsView({ signedIn }: { signedIn: boolean | null }) {
   const router = useRouter()
   const { toast } = useToast()
+  const touch = useTouch()
   const [listing, setListing] = useState<Listing | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [tab, setTab] = useState<Tab>('projects')
+  const [failure, setFailure] = useState<keyof typeof FAILURES | null>(null)
   const [upgrading, setUpgrading] = useState(false)
   const [deleted, setDeleted] = useState<ProjectSummary | null>(null)
   const [dropping, setDropping] = useState(false)
@@ -53,22 +73,29 @@ function ProjectsView({ signedIn }: { signedIn: boolean | null }) {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const load = useCallback(async () => {
-    setFailed(false)
+    setFailure(null)
     try {
       // Work just left in the editor may still be on its way.
       await flushProject()
       setListing(await fetchProjects())
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      setFailure(error instanceof ProjectError && error.code === 'offline' ? 'offline' : 'server')
     }
   }, [])
+
+  // In the address, so coming back from the editor returns to the same tab.
+  useEffect(() => { if (window.location.hash === '#templates') setTab('templates') }, [])
+  const showTab = (next: Tab) => {
+    setTab(next)
+    window.history.replaceState(null, '', next === 'templates' ? '#templates' : window.location.pathname)
+  }
 
   useEffect(() => { if (signedIn) void load() }, [signedIn, load])
 
   // If the sign-in state never comes, offer a way on instead of an endless wait.
   useEffect(() => {
     if (signedIn !== null) return
-    const timer = setTimeout(() => setFailed(true), 12_000)
+    const timer = setTimeout(() => setFailure('slow'), 12_000)
     return () => clearTimeout(timer)
   }, [signedIn])
 
@@ -84,8 +111,7 @@ function ProjectsView({ signedIn }: { signedIn: boolean | null }) {
     if (!check.ok) { toast(check.error!, 'error'); return }
     clearDraft()
     closeProject()
-    passFileToEditor(file)
-    router.push(EDITOR_PATH)
+    void passFileToEditor(file).then(() => router.push(EDITOR_PATH))
   }
 
   const change = (id: string, next: Partial<ProjectSummary>) =>
@@ -140,9 +166,27 @@ function ProjectsView({ signedIn }: { signedIn: boolean | null }) {
     }
   }
 
+  const chooseFile = () => fileRef.current?.click()
+
   const count = listing?.projects.length ?? 0
   const limit = listing?.limit ?? null
   const full = limit !== null && count >= limit
+
+  const firstTile = (
+    <li>
+      <button type="button" className={styles.empty} onClick={chooseFile}>
+        <span className={styles.emptyPlus}><PlusIcon size={20} aria-hidden="true" /></span>
+        <span className={styles.emptyTitle}>{touch ? 'Upload an SVG' : 'Drop an SVG here'}</span>
+        {!touch && <span className={styles.emptyText}>or choose a file</span>}
+      </button>
+    </li>
+  )
+  const starters = (
+    <ul className={`${styles.grid} ${styles.starters}`}>
+      {firstTile}
+      {STARTERS.map(template => <TemplateCard key={template.sample.id} {...template} />)}
+    </ul>
+  )
 
   return (
     <div
@@ -166,61 +210,62 @@ function ProjectsView({ signedIn }: { signedIn: boolean | null }) {
       </header>
 
       <main className={styles.main}>
+        <h1 className={styles.title}>Projects</h1>
         <div className={styles.head}>
-          <div>
-            <h1 className={styles.title}>Projects</h1>
-            {listing && limit !== null && count > 0 && (
-              <p className={styles.usage}>
-                {count > limit ? `${count} projects. Your free plan can change the latest ${limit}.` : `${count} of ${limit} free projects used.`}{' '}
-                <button type="button" className={styles.textButton} onClick={() => setUpgrading(true)}>Get unlimited</button>
-              </p>
-            )}
+          <div className={styles.tabs}>
+            <Segmented label="Show" panelId={PANEL} options={TABS} value={tab} onChange={showTab} />
           </div>
-          {count > 0 && (
-            <Button variant="primary" className={styles.computerOnly} onClick={() => fileRef.current?.click()}>
-              <PlusIcon size={16} aria-hidden="true" /> New project
-            </Button>
+          {tab === 'projects' && listing && limit !== null && count > 0 && (
+            <p className={styles.usage}>
+              {count > limit ? `${count} projects. Your free plan can change the latest ${limit}.` : `${count} of ${limit} free projects used.`}{' '}
+              <button type="button" className={styles.textButton} onClick={() => setUpgrading(true)}>Get unlimited</button>
+            </p>
           )}
+          <Button variant={signedIn === false && tab === 'projects' ? 'secondary' : 'primary'} className={styles.new} onClick={chooseFile}>
+            <PlusIcon size={16} aria-hidden="true" /> New project
+          </Button>
         </div>
 
-        {signedIn === false ? (
-          <Message title="Sign in to keep your work" text="Your projects are saved as you go, and you can carry on from any computer.">
-            {CLERK_CONFIGURED && (
-              <SignInButton mode="modal"><Button variant="primary" onClick={forgetSignInIntent}>Sign in</Button></SignInButton>
-            )}
-            <Link href={EDITOR_PATH} className={buttonClass()}>Try it without an account</Link>
-          </Message>
-        ) : failed ? (
-          <Message title="Your projects didn’t load" text="Your work is safe. Check your connection and try again.">
-            <Button variant="primary" onClick={() => (signedIn === null ? window.location.reload() : void load())}>Try again</Button>
-          </Message>
-        ) : !listing ? (
-          <div className={styles.grid} aria-busy="true" aria-label="Loading your projects">
-            {[0, 1, 2].map(i => <div key={i} className={styles.skeleton} />)}
-          </div>
-        ) : count === 0 ? (
-          <>
-          <button type="button" className={`${styles.empty} ${styles.computerOnly}`} onClick={() => fileRef.current?.click()}>
-            <span className={styles.emptyPlus}><PlusIcon size={20} aria-hidden="true" /></span>
-            <span className={styles.emptyTitle}>Drop an SVG here to start</span>
-            <span className={styles.emptyText}>Or choose a file. A project is saved once you give it a style.</span>
-          </button>
-          <p className={styles.phoneOnly}>Nothing here yet. Open Reframe on a computer to start your first project.</p>
-          </>
-        ) : (
-          <ul className={styles.grid}>
-            {listing.projects.map(project => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                canDuplicate={!full}
-                onRename={name => void rename(project, name)}
-                onDuplicate={() => void duplicate(project)}
-                onDelete={() => void remove(project)}
-              />
-            ))}
-          </ul>
-        )}
+        <div id={PANEL} role="tabpanel" aria-labelledby={`${PANEL}-tab-${tab}`}>
+          {tab === 'templates' ? (
+            <ul className={styles.grid}>
+              {TEMPLATES.map(template => <TemplateCard key={template.sample.id} {...template} />)}
+            </ul>
+          ) : signedIn === false ? (
+            <>
+              <Message title="Sign in to keep your work" text="Your projects are saved as you go, and you can carry on from any device. Or try it first, without an account.">
+                {CLERK_CONFIGURED && (
+                  <SignInButton mode="modal"><Button variant="primary" onClick={forgetSignInIntent}>Sign in</Button></SignInButton>
+                )}
+              </Message>
+              {starters}
+            </>
+          ) : failure ? (
+            <Message title="Your projects didn’t load" text={FAILURES[failure]}>
+              <Button variant="primary" onClick={() => (signedIn === null ? window.location.reload() : void load())}>Try again</Button>
+            </Message>
+          ) : !listing ? (
+            <div className={styles.grid} aria-busy="true" aria-label="Loading your projects">
+              {[0, 1, 2, 3].map(i => <div key={i} className={styles.skeleton} />)}
+            </div>
+          ) : (
+            count === 0 ? starters : (
+                <ul className={styles.grid}>
+                  {firstTile}
+                  {listing.projects.map(project => (
+                    <ProjectCard
+                      key={project.id}
+                      project={project}
+                      canDuplicate={!full}
+                      onRename={name => void rename(project, name)}
+                      onDuplicate={() => void duplicate(project)}
+                      onDelete={() => void remove(project)}
+                    />
+                  ))}
+                </ul>
+            )
+          )}
+        </div>
       </main>
 
       <input

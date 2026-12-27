@@ -1,0 +1,22 @@
+/* The editor's cards, where they will be: see EditorLayout.module.css. */
+.card {
+  position: absolute;
+  top: 8px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--ui-card);
+  box-shadow: var(--ui-card-shadow);
+}
+.presets { left: 8px; width: 216px; height: 205px; }
+.file { left: 232px; width: 68px; }
+.account { right: 8px; width: 240px; }
+.bar { inset: auto 8px 8px; height: 44px; border-radius: 22px; }
+
+/* The same as PHONE in lib/viewport.ts. */
+@media (max-width: 559px), (max-width: 767px) and (orientation: portrait) {
+  .presets { display: none; }
+  .file, .account { height: 44px; border-radius: 22px; }
+  .file { left: 8px; width: 84px; }
+  .account { width: 176px; }
+  .bar { height: 52px; border-radius: 26px; }
+}

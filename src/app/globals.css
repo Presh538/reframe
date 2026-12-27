@@ -162,8 +162,21 @@ html[data-theme] {
   --btn-md:         30px;
   --btn-lg:         34px;
   --btn-fab:        36px;
+  --row-h:          30px; /* list rows, sliders and choices */
   --btn-gloss:      none;
   --canvas-dot:     transparent;
+}
+
+/* Room for a finger. Phones set their own, larger still, in EditorLayout.module.css.
+   --field-font: iOS zooms the page into any field with smaller text. */
+@media (pointer: coarse) {
+  html[data-theme] {
+    --row-h:        36px;
+    --btn-sm:       34px;
+    --btn-md:       36px;
+    --btn-lg:       42px;
+    --field-font:   16px;
+  }
 }
 
 /* ── Light theme: white cards on a pale grey canvas ──

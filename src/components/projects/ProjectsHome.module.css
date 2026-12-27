@@ -36,23 +36,29 @@
 
 .head {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 50px;
-  margin-bottom: 20px;
+  min-height: 32px;
+  margin-bottom: 24px;
 }
 
+/* The tabs already name the page for anyone who can see them. */
 .title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.02em;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
+
+.tabs { flex-shrink: 0; width: 184px; }
 
 .usage {
-  margin: 4px 0 0;
+  flex: 1;
+  margin: 0;
   color: var(--ui-text-soft);
   font-size: 12px;
   line-height: 18px;
@@ -72,15 +78,26 @@
 
 .textButton:hover { text-decoration-color: currentColor; }
 
-.textButton:focus-visible,
-.empty:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.textButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+/* The browser focuses this again when its file window closes, so orange here would read as an error. */
+.empty:focus-visible { outline: 2px solid var(--ui-text-soft); outline-offset: -2px; }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 228px), 1fr));
-  gap: 24px 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px 20px;
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+/* The starters fill whole rows, whatever the number of columns. */
+@media (max-width: 1099px) {
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .starters > :nth-child(n + 7) { display: none; }
+}
+@media (max-width: 767px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
 }
 
 .skeleton {
@@ -96,10 +113,10 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-height: min(440px, 56vh);
-  padding: 32px;
+  aspect-ratio: 4 / 3;
+  padding: 12px;
   border: 1.5px dashed color-mix(in srgb, var(--ui-text) 18%, transparent);
-  border-radius: 16px;
+  border-radius: 12px;
   background: transparent;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
@@ -112,7 +129,7 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   border-radius: var(--btn-radius);
   background: var(--accent);
   color: #fff;
@@ -132,7 +149,11 @@
   font: 400 12px/18px var(--font-geist-sans), sans-serif;
 }
 
+.empty .emptyTitle { font-size: 13px; line-height: 20px; letter-spacing: 0; }
+.empty .emptyText { margin-top: 1px; }
+
 .message { padding: 8px 0; }
+.message + .starters { margin-top: 32px; }
 .messageActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
 .drop {
@@ -170,17 +191,11 @@
 
 @keyframes breathe { 50% { opacity: 0.55; } }
 
-.phoneOnly { display: none; color: var(--ui-text-soft); font-size: 14px; line-height: 21px; }
-
-/* The editor does not run on phones, so do not offer to start something there. */
-@media (max-width: 767px) {
-  .page .computerOnly { display: none; }
-  .phoneOnly { display: block; }
-}
-
 @media (max-width: 520px) {
   .main { padding-top: 24px; }
-  .head { align-items: flex-start; flex-direction: column; }
+  /* The free plan's count goes under the tabs and the button. */
+  .head { flex-wrap: wrap; gap: 10px; }
+  .usage { order: 1; flex: 1 0 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {

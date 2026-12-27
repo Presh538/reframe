@@ -28,19 +28,27 @@
   line-height: 17px;
 }
 
-.push { margin-left: auto; }
+.push.push { margin-left: auto; }
 /* Open is the usual state, so it should not look pressed. */
 .head .fold:not(:hover) { background: transparent; }
 
+/* As a sheet on a phone it fills its place, so it does not jump as groups open. */
+.sheet { height: 100%; font-size: 13px; }
+.sheet .head { height: 44px; padding: 0 4px 0 16px; }
+.sheetTitle { margin: 0; color: var(--ui-text); font: inherit; }
+
 /* ── Presets ── */
+
+.searchRow { display: flex; flex: none; align-items: center; gap: 4px; margin: 4px 8px 6px; }
+.sheet .searchRow { margin: 6px 4px 6px 6px; }
 
 .search {
   display: flex;
-  flex: none;
   align-items: center;
   gap: 7px;
-  height: 30px;
-  margin: 4px 8px 6px;
+  height: var(--row-h);
+  flex: 1;
+  min-width: 0;
   padding: 0 4px 0 8px;
   border-radius: var(--btn-radius);
   background: var(--btn-chip);
@@ -61,6 +69,8 @@
 }
 
 .search input::placeholder { color: var(--ui-text-soft); }
+
+.search input:focus { font-size: var(--field-font, inherit); }
 
 .clear { display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: var(--btn-radius); background: none; color: inherit; cursor: pointer; }
 .clear:hover { background: var(--ui-hover); color: var(--ui-text); }
@@ -88,7 +98,7 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--row-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--btn-radius);
@@ -128,7 +138,7 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--row-h);
   padding: 0 8px;
   border: 0;
   border-radius: var(--btn-radius);
@@ -188,7 +198,7 @@
 .curve {
   display: grid;
   place-items: center;
-  height: 28px;
+  height: calc(var(--row-h) - 2px);
   padding: 0;
   border: 0;
   border-radius: var(--btn-radius);

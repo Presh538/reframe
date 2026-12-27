@@ -4,16 +4,16 @@ import { ArrowUpIcon, UploadSimpleIcon } from '@phosphor-icons/react/ssr'
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Button } from '@/components/ui/Button'
-import { MobileGateActions } from '@/components/ui/MobileGateActions'
 import { useToast } from '@/components/ui/Toast'
 import { trackHomeAction, trackLibraryItemSelected } from '@/lib/analytics'
 import { AI_PROMPT_LIMIT } from '@/lib/custom-animation/limits'
-import { EDITOR_PATH } from '@/lib/routes'
+import type { SiteCopy } from '@/content/en'
+import { editorPath, fill, type Locale } from '@/lib/i18n'
 import { clearEditor, loadSample, warmEditor } from '@/lib/start/open'
 import { getSample, sampleLook, sampleMarkup, type Sample } from '@/lib/start/samples'
 import { passFileToEditor } from '@/lib/store/incoming-file'
 import { validateSvgFile } from '@/lib/svg/sanitize'
-import { SiteNav } from './SiteNav'
+import { SiteNav, type NavCopy } from './SiteNav'
 import styles from './StartPage.module.css'
 
 /** Fanned out along the foot of the first screen, the middle one highest. */
@@ -21,7 +21,7 @@ const TILES = ['loader', 'jelly', 'player', 'sunrise', 'payment', 'planet', 'blo
   .map(getSample).map((sample, index, all) => ({ sample, html: { __html: sampleMarkup(sample) }, place: index - (all.length - 1) / 2 }))
 
 /** The homepage's first screen. The sections below come in as children, so they stay server-rendered. */
-export function StartPage({ children }: { children: ReactNode }) {
+export function StartPage({ locale, copy, samples, nav, children }: { locale: Locale; copy: SiteCopy['start']; samples: SiteCopy['samples']; nav: NavCopy; children: ReactNode }) {
   const router = useRouter()
   const { toast } = useToast()
   const [prompt, setPrompt] = useState('')
@@ -34,17 +34,16 @@ export function StartPage({ children }: { children: ReactNode }) {
   const startWith = (file: File | undefined, how: 'upload' | 'drop') => {
     if (!file) return
     const check = validateSvgFile(file)
-    if (!check.ok) { toast(check.error!, 'error'); return }
+    if (!check.ok) { toast(check.tooLarge ? copy.tooLarge : copy.notSvg, 'error'); return }
     trackHomeAction({ action: `hero:${how}${prompt.trim() ? '_with_prompt' : ''}` })
     clearEditor()
-    passFileToEditor(file, prompt.trim())
-    router.push(EDITOR_PATH)
+    void passFileToEditor(file, prompt.trim()).then(() => router.push(editorPath(locale)))
   }
 
   const openSample = (sample: Sample) => {
     loadSample(sample, sampleLook(sample))
     trackLibraryItemSelected({ itemId: sample.id, itemName: sample.name, category: 'sample', source: 'start' })
-    router.push(EDITOR_PATH)
+    router.push(editorPath(locale))
   }
 
   return (
@@ -60,19 +59,19 @@ export function StartPage({ children }: { children: ReactNode }) {
         startWith(event.dataTransfer.files[0], 'drop')
       }}
     >
-      <SiteNav home />
+      <SiteNav home locale={locale} copy={nav} />
       <div className={styles.first}>
       <main className={styles.main}>
         <div className={styles.hero} data-hero>
-          <h1 className={styles.title}>Animate any SVG with a sentence</h1>
-          <p className={styles.lead}>Reframe is a free AI SVG animator. Say how it should move, then export a GIF, WebM, Lottie or animated SVG.</p>
+          <h1 className={styles.title}>{copy.title}</h1>
+          <p className={styles.lead}>{copy.lead}</p>
 
           <form className={styles.edge} onSubmit={event => { event.preventDefault(); chooseFile() }}>
             <div className={styles.box}>
               <textarea
                 className={styles.input}
-                aria-label="Describe how your SVG should move"
-                placeholder="Describe the motion, for example: draw the logo, then fill it with colour"
+                aria-label={copy.promptLabel}
+                placeholder={copy.placeholder}
                 value={prompt}
                 onFocus={warmEditor}
                 maxLength={AI_PROMPT_LIMIT}
@@ -84,28 +83,23 @@ export function StartPage({ children }: { children: ReactNode }) {
                 }}
               />
               <div className={styles.actions}>
-                <span className={styles.hint}>{prompt.trim() ? 'Next, choose the SVG to animate' : 'Or drop an SVG anywhere'}</span>
+                <span className={styles.hint} data-drop={!prompt.trim() || undefined}>{prompt.trim() ? copy.next : copy.drop}</span>
                 <Button type="submit" variant="primary" size="lg">
                   {prompt.trim() ? <ArrowUpIcon size={16} weight="bold" aria-hidden="true" /> : <UploadSimpleIcon size={16} aria-hidden="true" />}
-                  {prompt.trim() ? 'Choose SVG and animate' : 'Upload an SVG'}
+                  {prompt.trim() ? copy.choose : copy.upload}
                 </Button>
               </div>
             </div>
           </form>
-          <p className={styles.note}>No account needed to try it. Or open one of these.</p>
-
-          <div className={styles.phone}>
-            <p>The editor needs a computer.</p>
-            <MobileGateActions />
-          </div>
+          <p className={styles.note}>{copy.note}</p>
         </div>
 
-        <ul className={styles.gallery} aria-label="Sample animations">
+        <ul className={styles.gallery} aria-label={copy.samples}>
           {TILES.map(({ sample, html, place }) => (
             <li key={sample.id} className={styles.item} style={{ '--place': place, '--drop': place * place } as CSSProperties}>
-              <button type="button" className={styles.tile} style={{ '--tile': sample.background } as CSSProperties} aria-label={`Open the ${sample.name.toLowerCase()} animation in the editor`} onPointerEnter={warmEditor} onClick={() => openSample(sample)}>
+              <button type="button" className={styles.tile} style={{ '--tile': sample.background } as CSSProperties} aria-label={fill(copy.openSample, { name: locale === 'en' ? sample.name.toLowerCase() : samples[sample.id as keyof typeof samples] })} onPointerEnter={warmEditor} onClick={() => openSample(sample)}>
                 <span className={styles.art} aria-hidden="true" dangerouslySetInnerHTML={html} />
-                <span className={styles.open} aria-hidden="true">Open</span>
+                <span className={styles.open} aria-hidden="true">{copy.open}</span>
               </button>
             </li>
           ))}
@@ -121,7 +115,7 @@ export function StartPage({ children }: { children: ReactNode }) {
         hidden
         onChange={event => { startWith(event.target.files?.[0], 'upload'); event.target.value = '' }}
       />
-      {dropping && <div className={styles.drop}>Drop to open in the editor</div>}
+      {dropping && <div className={styles.drop}>{copy.dropping}</div>}
     </div>
   )
 }

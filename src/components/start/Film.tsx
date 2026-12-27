@@ -3,6 +3,7 @@
 import { PauseIcon, PlayIcon } from '@phosphor-icons/react/ssr'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button } from '@/components/ui/Button'
+import type { SiteCopy } from '@/content/en'
 import { trackHomeFilm } from '@/lib/analytics'
 import { FILM, FILM_CHAPTERS } from '@/lib/seo/home'
 import styles from './Film.module.css'
@@ -10,7 +11,7 @@ import styles from './Film.module.css'
 const chapterAt = (time: number) => FILM_CHAPTERS.findLastIndex(chapter => time >= chapter.at - 0.05)
 
 /** A recording of the editor, with the steps as its chapters. It loads and plays only once it can be seen. */
-export function Film() {
+export function Film({ copy }: { copy: SiteCopy['film'] }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const [chapter, setChapter] = useState(0)
@@ -73,7 +74,7 @@ export function Film() {
           muted
           loop
           playsInline
-          aria-label={FILM.description}
+          aria-label={copy.description}
           onPlay={() => {
             setPlaying(true)
             if (told.current.played) return
@@ -90,7 +91,7 @@ export function Film() {
           size="fab"
           iconOnly
           className={styles.toggle}
-          aria-label={playing ? 'Pause the film' : 'Play the film'}
+          aria-label={playing ? copy.pause : copy.play}
           onClick={() => {
             if (!playing) { play(); return }
             stopped.current = true
@@ -102,7 +103,7 @@ export function Film() {
         </Button>
       </div>
       <ol ref={listRef} className={styles.chapters} style={{ '--played': 0 } as CSSProperties}>
-        {FILM_CHAPTERS.map(({ id, at, title, text }, index) => (
+        {FILM_CHAPTERS.map(({ id, at }, index) => (
           <li key={id}>
             <button
               type="button"
@@ -116,8 +117,8 @@ export function Film() {
               }}
             >
               <span className={styles.track} aria-hidden="true" />
-              <strong>{title}</strong>
-              <span>{text}</span>
+              <strong>{copy.chapters[id].title}</strong>
+              <span>{copy.chapters[id].text}</span>
             </button>
           </li>
         ))}

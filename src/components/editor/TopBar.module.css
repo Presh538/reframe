@@ -31,7 +31,8 @@
 
 .divider { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--ui-line); }
 
-.zoom { min-width: 46px; padding: 0 6px; font-variant-numeric: tabular-nums; }
+/* Classes given to a shared button are written with one more in front, so they win whichever file loads last. */
+.header .zoom { min-width: 46px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .header .panning { background: var(--plan-pill); color: var(--plan-text); }
 
 .header .planBadge { margin-left: 2px; background: var(--plan-pill); color: var(--plan-text); }
@@ -108,6 +109,34 @@
 /* As wide as the panel above it. */
 .export { min-width: var(--export-w, 0); }
 
+/* Shown from here for touch only. Written as the button's own class and one more, to win over it. */
+.header .history { display: none; }
+@media (pointer: coarse) { .header .history { display: inline-flex; } }
+
+.header .zoomedIn {
+  position: absolute;
+  top: calc(100% + var(--gap));
+  right: 0;
+  background: var(--ui-card);
+  box-shadow: var(--ui-card-shadow);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1181px) { .header .zoomedIn { display: none; } }
+
 @media (max-width: 1100px) { .creditCount { display: none; } }
-@media (max-width: 1180px) { .view { display: none; } }
-@media (max-width: 860px) { .planBadge { display: none; } }
+@media (max-width: 1180px) { .header .view { display: none; } }
+@media (max-width: 860px) { .header .planBadge { display: none; } }
+
+/* ── Phones ── */
+
+[data-phone] .card { height: 44px; }
+[data-phone] .planSkeleton { display: none; }
+[data-phone] .upgrade {
+  right: var(--gap);
+  left: auto;
+  z-index: 31;
+  height: var(--tabs-h);
+}
+[data-phone] .upgradePill { height: calc(var(--tabs-h) - 6px); font-size: 13px; line-height: calc(var(--tabs-h) - 6px); }
+[data-keyboard] .upgrade { display: none; }
+@container topbar (max-width: 330px) { [data-phone] .divider { display: none; } }

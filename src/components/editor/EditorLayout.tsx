@@ -7,12 +7,15 @@ import dynamic from 'next/dynamic'
 import { SCULPT_3D } from '@/lib/features'
 import { AnimatePresence } from 'motion/react'
 import { motion } from 'motion/react'
+import { hasIncomingFile } from '@/lib/store/incoming-file'
 import { useEditorStore, selectSvgReady, selectCanPlay, undoEditor, redoEditor } from '@/lib/store/editor'
 import { LibraryBrowser } from './LibraryBrowser'
 import { KeyboardShortcutsOverlay } from '@/components/ui/KeyboardShortcutsOverlay'
 import { MotionPanel } from './MotionPanel'
 import { PresetsPanel } from './PresetsPanel'
+import { PhoneTabs, type Sheet } from './PhoneTabs'
 import styles from './EditorLayout.module.css'
+import { usePhone, useShort, useVisibleFrame } from '@/lib/viewport'
 import { AIPromptBar } from './AIPromptBar'
 import { useAiStore } from '@/lib/store/ai'
 import { useAppTheme, type AppTheme } from '@/lib/theme'
@@ -50,6 +53,12 @@ export function EditorLayout() {
   const [showInfo,       setShowInfo]       = useState(false)
   const [presetsOpen,    setPresetsOpen]    = useState(true)
   const [motionOpen,     setMotionOpen]     = useState(true)
+  /** On a phone, the panel that is open over the lower half. */
+  const [sheet,          setSheet]          = useState<Sheet | null>(null)
+  const phone = usePhone()
+  const short = useShort()
+  const frameRef = useRef<HTMLDivElement>(null)
+  const keyboard = useVisibleFrame(frameRef)
   const theme = useAppTheme()
   /** The one background this artwork shows up on, when only one would do. */
   const [needed,         setNeeded]         = useState<AppTheme | null>(null)
@@ -98,6 +107,8 @@ export function EditorLayout() {
     }
   }, [])
   const opening = useProjectSession(s => s.opening)
+  /** A file picked on another screen is on its way, so there is no need to ask for one. */
+  const [arriving, setArriving] = useState(hasIncomingFile)
 
   // On a narrow window, opening one panel folds the other.
   useEffect(() => {
@@ -115,6 +126,10 @@ export function EditorLayout() {
     if (!motionOpen && !window.matchMedia(BOTH_PANELS).matches) setPresetsOpen(false)
     setMotionOpen(!motionOpen)
   }
+
+  // A chosen part is for the prompt, which an open sheet would hide.
+  const choosing = useAiStore(s => s.parts.length > 0)
+  useEffect(() => { if (choosing) setSheet(null) }, [choosing])
 
   // White artwork sits on a dark board and black artwork on a light one, whichever
   // theme the panels are in. Anything else follows the theme.
@@ -240,7 +255,17 @@ export function EditorLayout() {
     // mutating React-managed text nodes, which triggers "insertBefore … not a
     // child of this node" reconciliation crashes. Scoped to the editor only so
     // the SEO landing pages stay translatable.
-    <div className={`relative h-screen w-screen overflow-hidden canvas-bg ${styles.layout}`} data-presets={presetsOpen ? 'open' : 'closed'} data-motion={!showMotion ? 'none' : motionOpen ? 'open' : 'closed'} data-artboard={needed ?? theme} translate="no">
+    <div
+      ref={frameRef}
+      className={`canvas-bg ${styles.layout}`}
+      data-phone={phone || undefined}
+      data-sheet={(phone && sheet) || undefined}
+      data-keyboard={keyboard || undefined}
+      data-presets={presetsOpen && !phone ? 'open' : 'closed'}
+      data-motion={!showMotion || phone ? 'none' : motionOpen ? 'open' : 'closed'}
+      data-artboard={needed ?? theme}
+      translate="no"
+    >
 
       {/* Full-canvas preview (Animate mode) */}
       {/* Default (sync) AnimatePresence, NOT mode="popLayout": this is a single
@@ -255,7 +280,7 @@ export function EditorLayout() {
             transition={{ duration: 0.2 }}
             className="absolute inset-0"
           >
-            <PreviewStage />
+            <PreviewStage onArrival={() => setArriving(false)} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -287,10 +312,24 @@ export function EditorLayout() {
         isLibraryOpen={isLibraryOpen}
       />
 
-      {appMode === 'animate' && <PresetsPanel open={presetsOpen} onToggle={togglePresets} />}
-      <AnimatePresence>
-        {showMotion && <MotionPanel key="motion" open={motionOpen} onToggle={toggleMotion} />}
-      </AnimatePresence>
+      {phone ? appMode === 'animate' && (
+        <>
+          <AnimatePresence mode="wait" initial={false}>
+            {sheet === 'presets' && <PresetsPanel key="presets" sheet open onToggle={() => setSheet(null)} />}
+            {showMotion && (sheet === 'motion' || sheet === 'artwork') && (
+              <MotionPanel key="settings" sheet={sheet} open onToggle={() => setSheet(null)} />
+            )}
+          </AnimatePresence>
+          <PhoneTabs value={sheet} disabled={!svgReady} onChange={setSheet} />
+        </>
+      ) : (
+        <>
+          {appMode === 'animate' && <PresetsPanel open={presetsOpen} onToggle={togglePresets} />}
+          <AnimatePresence>
+            {showMotion && <MotionPanel key="motion" open={motionOpen} onToggle={toggleMotion} />}
+          </AnimatePresence>
+        </>
+      )}
 
       {/* Library overlay */}
       <AnimatePresence>
@@ -317,9 +356,10 @@ export function EditorLayout() {
 
       {/* Empty-state modal overlay */}
       <AnimatePresence>
-        {appMode === 'animate' && !svgReady && !isLibraryOpen && !opening && (
+        {appMode === 'animate' && !svgReady && !arriving && !isLibraryOpen && !opening && (
           <EmptyStateModal
             key="empty-modal"
+            compact={phone || short}
             onBrowseLibrary={() => setIsLibraryOpen(true)}
             onTryExample={handleTryExample}
             onUpload={() => {
@@ -489,7 +529,7 @@ function fitStartCard(w: number, h: number) {
   return { scale: Math.max(scale, 0.3), top }
 }
 
-function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowseLibrary: () => void; onTryExample: () => void; onUpload: () => void }) {
+function EmptyStateModal({ compact, onBrowseLibrary, onTryExample, onUpload }: { compact: boolean; onBrowseLibrary: () => void; onTryExample: () => void; onUpload: () => void }) {
   const backdropRef = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ scale: START_CARD_SCALE, top: START_CARD_MARGIN })
 
@@ -506,6 +546,27 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  // Scaled down to a phone, the card's text would be too small to read.
+  if (compact) {
+    return (
+      <motion.div
+        className={`${styles.start} ${modalBackdropStyles.backdrop}`}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.18 }}
+      >
+        <div className={`${modalSurfaceStyles.surface} ${styles.startCard}`}>
+          <StartImage />
+          <h2>Turn static SVGs into motion in seconds</h2>
+          <p>Upload any SVG, choose a preset, and export a polished animation, without learning animation software.</p>
+          <Button size="lg" variant="primary" onClick={onUpload}>Upload an SVG</Button>
+          <Button size="lg" onClick={onTryExample}>Try an example</Button>
+        </div>
+      </motion.div>
+    )
+  }
 
   return (
     <motion.div
@@ -547,20 +608,7 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
             overflow: 'hidden',
           }}
         >
-          {/* The largest paint on first visit: a 2x AVIF (87 KB) with a WebP
-              fallback, replacing a 3.4 MB full-resolution PNG. */}
-          <picture>
-            <source srcSet="/figma-icons/start-modal-preview.avif" type="image/avif" />
-            <img
-              src="/figma-icons/start-modal-preview.webp"
-              alt=""
-              width={538}
-              height={344}
-              fetchPriority="high"
-              decoding="async"
-              style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
-            />
-          </picture>
+          <StartImage />
         </div>
 
         <div style={{ position: 'absolute', left: 16, top: 368, width: 435 }}>
@@ -602,6 +650,24 @@ function EmptyStateModal({ onBrowseLibrary, onTryExample, onUpload }: { onBrowse
       </div>
       </div>
     </motion.div>
+  )
+}
+
+/** The largest paint on a first visit: a 2x AVIF (87 KB), with a WebP for browsers without it. */
+function StartImage() {
+  return (
+    <picture>
+      <source srcSet="/figma-icons/start-modal-preview.avif" type="image/avif" />
+      <img
+        src="/figma-icons/start-modal-preview.webp"
+        alt=""
+        width={538}
+        height={344}
+        fetchPriority="high"
+        decoding="async"
+        style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+      />
+    </picture>
   )
 }
 

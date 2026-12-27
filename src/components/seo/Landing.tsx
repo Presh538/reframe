@@ -14,21 +14,19 @@ import { HomeTracking } from '@/components/start/HomeTracking'
 import { SiteFooter } from '@/components/start/SiteFooter'
 import { SiteNav } from '@/components/start/SiteNav'
 import { buttonClass } from '@/components/ui/Button'
-import { EDITOR_PATH } from '@/lib/routes'
-import { GUIDE_GROUPS, LANDING_PAGES } from '@/lib/seo/pages'
+import { getCopy } from '@/content'
+import { LOCALES, editorPath, fill, homePath, homeSection, type Locale } from '@/lib/i18n'
+import { languageLinks, siteUrl } from '@/lib/seo/links'
+import { findGuide, guideGroups, guidePages, type GuideId } from '@/lib/seo/pages'
 import { getSample, sampleMarkup } from '@/lib/start/samples'
 import styles from './Landing.module.css'
 
-const APP_URL  = process.env.NEXT_PUBLIC_APP_URL ?? 'https://reframeo.com'
 const APP_NAME = 'Reframe'
 
-const updatedOn = (path: string) => LANDING_PAGES.find(page => page.path === path)!.updated
+/** Which guide, in which language. The page list knows its address and date. */
+type Place = { locale: Locale; id: GuideId }
 
 export interface LandingConfig {
-  /** Route path, e.g. '/svg-to-gif' (leading slash, no trailing slash). */
-  path: string
-  /** Small uppercase eyebrow above the H1. */
-  eyebrow: string
   /** <title> + OG/Twitter title. */
   title: string
   /** Meta description + OG/Twitter description. */
@@ -84,18 +82,19 @@ export interface LandingConfig {
 }
 
 /** Build Next.js Metadata for a landing page from its config. */
-export function buildLandingMetadata(c: LandingConfig): Metadata {
-  const pageUrl = `${APP_URL}${c.path}`
+export function buildLandingMetadata(c: LandingConfig, { locale, id }: Place): Metadata {
+  const pageUrl = siteUrl(findGuide(locale, id)!.path)
   return {
     // Absolute: the config title already ends in "| Reframe", and the root
     // layout's template would append "— Reframe" a second time.
     title:       { absolute: c.title },
     description: c.description,
-    alternates:  { canonical: pageUrl },
+    alternates:  { canonical: pageUrl, languages: languageLinks(id) },
     openGraph: {
       type:        'website',
       url:         pageUrl,
       siteName:    APP_NAME,
+      locale:      LOCALES[locale].og,
       title:       c.title,
       description: c.description,
       // images come from the route's opengraph-image.tsx (a per-page card).
@@ -110,8 +109,9 @@ export function buildLandingMetadata(c: LandingConfig): Metadata {
   }
 }
 
-function buildJsonLd(c: LandingConfig) {
-  const pageUrl = `${APP_URL}${c.path}`
+function buildJsonLd(c: LandingConfig, { locale, id }: Place) {
+  const { path, updated } = findGuide(locale, id)!
+  const pageUrl = siteUrl(path)
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -121,16 +121,16 @@ function buildJsonLd(c: LandingConfig) {
         url: pageUrl,
         name: c.title,
         description: c.description,
-        isPartOf: { '@id': `${APP_URL}/#website` },
-        about: { '@id': `${APP_URL}/#software` },
-        publisher: { '@id': `${APP_URL}/#org` },
-        inLanguage: 'en',
-        dateModified: updatedOn(c.path),
+        isPartOf: { '@id': `${siteUrl('/')}/#website` },
+        about: { '@id': `${siteUrl('/')}/#software` },
+        publisher: { '@id': `${siteUrl('/')}/#org` },
+        inLanguage: locale,
+        dateModified: updated,
       },
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: APP_URL },
+          { '@type': 'ListItem', position: 1, name: getCopy(locale).guide.home, item: siteUrl(homePath(locale)) },
           { '@type': 'ListItem', position: 2, name: c.breadcrumbName, item: pageUrl },
         ],
       },
@@ -155,12 +155,13 @@ function buildJsonLd(c: LandingConfig) {
   }
 }
 
-const longDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+const longDate = (date: string, locale: Locale) =>
+  new Intl.DateTimeFormat(LOCALES[locale].dates, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
 
 /** Guides from the same group first: they answer the likeliest next question. */
-function related(path: string) {
-  const group = GUIDE_GROUPS.find(({ pages }) => pages.some(page => page.path === path))
-  const others = [...(group?.pages ?? []), ...LANDING_PAGES].filter(page => page.path !== path)
+function related({ locale, id }: Place) {
+  const group = guideGroups(locale).find(({ pages }) => pages.some(page => page.id === id))
+  const others = [...(group?.pages ?? []), ...guidePages(locale)].filter(page => page.id !== id)
   return [...new Set(others)].slice(0, 4)
 }
 
@@ -182,44 +183,48 @@ function FactTable({ columns, rows }: { columns: string[]; rows: string[][] }) {
   )
 }
 
-function Sources({ about, checkedOn, links }: { about: string; checkedOn: string; links: [string, string][] }) {
+function Sources({ about, checkedOn, links, locale }: { about: string; checkedOn: string; links: [string, string][]; locale: Locale }) {
+  const copy = getCopy(locale).guide
   return (
     <p className={styles.note}>
-      {about} details checked on {checkedOn} from:{' '}
+      {fill(copy.sources, { about, date: checkedOn })}{' '}
       {links.map(([label, url], index) => (
         <span key={url}>{index > 0 && ', '}<a href={url} target="_blank" rel="noopener noreferrer">{label}</a></span>
       ))}
-      . Plans and features change, so check their site before you decide.
+      . {copy.sourcesNote}
     </p>
   )
 }
 
-export function LandingPage({ config: c }: { config: LandingConfig }) {
+export function LandingPage({ config: c, locale, id }: { config: LandingConfig } & Place) {
+  const place = { locale, id }
+  const { guide: copy, nav, samples, faqTitle } = getCopy(locale)
   const sample = getSample(c.art.sample)
-  const updated = updatedOn(c.path)
+  const { updated } = findGuide(locale, id)!
+  const editor = editorPath(locale)
 
   return (
     <main className={`${styles.page} scrollbar-thin`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(c)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(buildJsonLd(c, place)) }} />
       <HomeTracking />
-      <SiteNav />
+      <SiteNav locale={locale} copy={nav} />
 
       <div className={styles.sections}>
         <section className={styles.hero} data-hero>
           <div className={styles.heroText}>
-            <nav aria-label="Breadcrumb" className={styles.crumbs}>
-              <Link href="/">Home</Link><span aria-hidden="true">/</span><span aria-current="page">{c.breadcrumbName}</span>
+            <nav aria-label={copy.breadcrumb} className={styles.crumbs}>
+              <Link href={homePath(locale)}>{copy.home}</Link><span aria-hidden="true">/</span><span aria-current="page">{c.breadcrumbName}</span>
             </nav>
             <h1>{c.h1}</h1>
             <p className={styles.lead}>{c.heroSubhead}</p>
             <div className={styles.actions}>
-              <Link href={EDITOR_PATH} data-track="guide:hero" className={buttonClass({ variant: 'primary', size: 'xl' })}>{c.primaryCta}</Link>
-              <Link href="/#how" data-track="guide:film" className={buttonClass({ size: 'xl' })}>Watch it work</Link>
+              <Link href={editor} data-track="guide:hero" className={buttonClass({ variant: 'primary', size: 'xl' })}>{c.primaryCta}</Link>
+              <Link href={homeSection(locale, 'how')} data-track="guide:film" className={buttonClass({ size: 'xl' })}>{copy.watch}</Link>
             </div>
-            <p className={styles.updated}>Updated <time dateTime={updated}>{longDate.format(new Date(updated))}</time></p>
+            <p className={styles.updated}>{copy.updated} <time dateTime={updated}>{longDate(updated, locale)}</time></p>
           </div>
           <figure className={styles.art} style={{ '--tile': sample.background } as CSSProperties}>
-            <div role="img" aria-label={`${sample.name}, animated in Reframe`} dangerouslySetInnerHTML={{ __html: sampleMarkup(sample) }} />
+            <div role="img" aria-label={fill(copy.art, { name: samples[c.art.sample as keyof typeof samples] })} dangerouslySetInnerHTML={{ __html: sampleMarkup(sample) }} />
             <figcaption>{c.art.caption}</figcaption>
           </figure>
         </section>
@@ -228,7 +233,7 @@ export function LandingPage({ config: c }: { config: LandingConfig }) {
           <section>
             <h2>{c.comparison.heading}</h2>
             <FactTable columns={['', APP_NAME, c.comparison.competitor]} rows={c.comparison.rows} />
-            <Sources about={c.comparison.competitor} checkedOn={c.comparison.checkedOn} links={c.comparison.sources} />
+            <Sources about={c.comparison.competitor} checkedOn={c.comparison.checkedOn} links={c.comparison.sources} locale={locale} />
           </section>
         )}
 
@@ -271,21 +276,21 @@ export function LandingPage({ config: c }: { config: LandingConfig }) {
           <h2>{c.whyHeading}</h2>
           <div className={styles.prose}>
             {c.whyParagraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-            {c.sources && <Sources {...c.sources} />}
+            {c.sources && <Sources {...c.sources} locale={locale} />}
           </div>
         </section>
 
         <section className={styles.split}>
-          <h2>Questions, answered</h2>
+          <h2>{faqTitle}</h2>
           <div className={styles.faqs}>
             {c.faqs.map(([question, answer]) => <div key={question}><h3>{question}</h3><p>{answer}</p></div>)}
           </div>
         </section>
 
         <section>
-          <h2>Keep reading</h2>
+          <h2>{copy.related}</h2>
           <ul className={styles.related}>
-            {related(c.path).map(({ path, label }) => (
+            {related(place).map(({ path, label }) => (
               <li key={path}><Link href={path} data-track={`guide:${path}`}>{label}<ArrowRightIcon size={16} aria-hidden="true" /></Link></li>
             ))}
           </ul>
@@ -294,10 +299,10 @@ export function LandingPage({ config: c }: { config: LandingConfig }) {
         <section className={styles.closing}>
           <h2>{c.finalHeading}</h2>
           <p>{c.finalSubhead}</p>
-          <Link href={EDITOR_PATH} data-track="guide:closing" className={buttonClass({ variant: 'primary', size: 'xl' })}>{c.primaryCta}</Link>
+          <Link href={editor} data-track="guide:closing" className={buttonClass({ variant: 'primary', size: 'xl' })}>{c.primaryCta}</Link>
         </section>
 
-        <SiteFooter />
+        <SiteFooter locale={locale} guide={id} />
       </div>
     </main>
   )

@@ -4,17 +4,18 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArtworkPreview, useCanAnimateOnHover } from '@/components/ui/ArtworkPreview'
 import { Segmented } from '@/components/ui/Segmented'
 import { Slider } from '@/components/ui/Slider'
+import type { SiteCopy } from '@/content/en'
 import { getSample } from '@/lib/start/samples'
 import { DEFAULT_PARAMS, type EasingType } from '@/types'
 import styles from './HomeSections.module.css'
 
 const HEY = getSample('hey')
 const SECONDS = HEY.plan.duration
-const EASINGS = [{ value: 'ease-in-out', label: 'Smooth' }, { value: 'spring', label: 'Spring' }, { value: 'linear', label: 'Linear' }] as const
-const BACKGROUNDS = [['Lime', '#D6FF4B'], ['Lilac', '#C9B6FF'], ['Pink', '#FFB3D1'], ['Cream', '#F6F1E7']]
+const EASINGS = [['ease-in-out', 'smooth'], ['spring', 'spring'], ['linear', 'linear']] as const
+const BACKGROUNDS = [['lime', '#D6FF4B'], ['lilac', '#C9B6FF'], ['pink', '#FFB3D1'], ['cream', '#F6F1E7']] as const
 
 /** Three of the editor's own settings, working. */
-export function TuneDemo() {
+export function TuneDemo({ copy }: { copy: SiteCopy['features']['tune'] }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [seen, setSeen] = useState(false)
   const [duration, setDuration] = useState(SECONDS)
@@ -35,14 +36,14 @@ export function TuneDemo() {
         <ArtworkPreview source={HEY.source} presetId={null} plan={HEY.plan} params={params} playing={seen && canAnimate} rest="finished" />
       </div>
       <div className={styles.controls} data-buttons="canvas">
-        <span>Duration</span>
-        <Slider label="Duration" value={duration} min={0.8} max={4} step={0.1} format={value => `${value.toFixed(1)}s`} onChange={setDuration} />
-        <span>Easing</span>
-        <Segmented label="Easing" options={EASINGS} value={easing as (typeof EASINGS)[number]['value']} onChange={setEasing} />
-        <span>Background</span>
+        <span>{copy.duration}</span>
+        <Slider label={copy.duration} value={duration} min={0.8} max={4} step={0.1} format={value => `${value.toFixed(1)}s`} onChange={setDuration} />
+        <span>{copy.easing}</span>
+        <Segmented label={copy.easing} options={EASINGS.map(([value, name]) => ({ value, label: copy[name] }))} value={easing as (typeof EASINGS)[number][0]} onChange={setEasing} />
+        <span>{copy.background}</span>
         <div className={styles.swatches}>
           {BACKGROUNDS.map(([name, colour]) => (
-            <button key={colour} type="button" aria-label={name} aria-pressed={colour === background} style={{ background: colour }} onClick={() => setBackground(colour)} />
+            <button key={colour} type="button" aria-label={copy[name]} aria-pressed={colour === background} style={{ background: colour }} onClick={() => setBackground(colour)} />
           ))}
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { buildCssPage, formatKeyframes } from '@/lib/export/css'
 import { cycleKeyframes, parseKeyframes, reverseEasing } from '@/lib/export/loop'
 import { appendShape, decompose, describeLottieLosses, gradientValues, placeGradient, svgDToLottieBeziers, toLottieOrder, tokenizePath, type ShapeRun } from '@/lib/export/lottie'
 import { animationDirection, iterationCount } from '@/lib/svg/animate'
@@ -164,5 +165,20 @@ describe('Gradients in Lottie', () => {
     const { highlight } = placeGradient(true, [0.5, 0.5, 0.5, 0.25], 0.5, [100, 0, 0, 100, 0, 0], stops())!
     expect(highlight.length).toBeCloseTo(50, 6)
     expect(highlight.angle).toBeCloseTo(-90, 6)
+  })
+})
+
+describe('CSS export', () => {
+  it('writes readable keyframes, one frame per line', () => {
+    const frames = parseKeyframes('@keyframes rf-a { from { opacity: 0;\n transform: scale(.5) } 33.33333% { opacity: 1 } to { opacity: 1 } }').get('rf-a')!
+    expect(formatKeyframes('logo', frames)).toBe(
+      '@keyframes logo {\n  0% { opacity: 0; transform: scale(.5); }\n  33.3333% { opacity: 1; }\n  100% { opacity: 1; }\n}')
+  })
+
+  it('makes a page that links the stylesheet, with a safe title and no scripts', () => {
+    const page = buildCssPage('<svg></svg>', '<script>x</script> & co', 'reframe-custom.css')
+    expect(page).toContain('<link rel="stylesheet" href="reframe-custom.css">')
+    expect(page).toContain('<title>&lt;script&gt;x&lt;/script&gt; &amp; co</title>')
+    expect(page).not.toContain('<script')
   })
 })
