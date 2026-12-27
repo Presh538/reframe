@@ -4,7 +4,7 @@
   gap: 7px;
   box-sizing: border-box;
   min-width: 0;
-  height: 30px;
+  height: var(--row-h);
   padding: 0 4px 0 6px;
   border-radius: var(--btn-radius);
   background: var(--btn-chip);
@@ -39,6 +39,7 @@
   font-variant-numeric: tabular-nums;
 }
 
+.text:focus { font-size: var(--field-font, 12px); }
 .text::placeholder { color: var(--ui-text-soft); opacity: 1; }
 
 .clear { display: grid; flex: none; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--btn-radius); background: none; color: var(--ui-text-soft); cursor: pointer; }

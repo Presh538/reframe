@@ -6,33 +6,35 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import { AuthControl } from '@/components/editor/AuthControl'
 import { ThemeToggle } from '@/components/editor/ThemeToggle'
 import { buttonClass } from '@/components/ui/Button'
-import { EDITOR_PATH } from '@/lib/routes'
-import { GUIDE_GROUPS } from '@/lib/seo/pages'
+import type { SiteCopy } from '@/content/en'
+import { editorPath, homePath, homeSection, type Locale } from '@/lib/i18n'
+import { guideGroups, guidePath, type GuideGroup, type GuideId } from '@/lib/seo/pages'
 import { setAppTheme, useAppTheme } from '@/lib/theme'
 import styles from './SiteNav.module.css'
 
 /** Sections of the homepage. The first is in the Product menu, and on phones they all lead the menu. */
-const SECTIONS = [['how', 'How it works'], ['styles', 'Styles'], ['uses', 'Examples'], ['pricing', 'Pricing']] as const
+const SECTIONS = ['how', 'styles', 'uses', 'pricing'] as const
 const PLAIN = SECTIONS.slice(2)
 
-type Card = { sample: string; colour: string; dark?: boolean; title: string; href: string }
-type Panel = { id: 'product' | 'guides'; name: string; cards: Card[]; groups: string[] }
+export type NavCopy = SiteCopy['nav']
+type Card = { sample: string; colour: string; dark?: boolean; title: keyof NavCopy['cards']; href: GuideId | `#${string}` }
+type Panel = { id: 'product' | 'guides'; cards: Card[]; groups: GuideGroup[] }
 
 /** A card's `#section` is on the homepage. */
 const PANELS: Panel[] = [
   {
-    id: 'product', name: 'Product', groups: ['Animate'],
+    id: 'product', groups: ['animate'],
     cards: [
-      { sample: 'buddy', colour: '#C9B6FF', title: 'Say it, and it moves', href: '/animate-svg-with-ai' },
-      { sample: 'bloom', colour: '#2B0A33', dark: true, title: '35 ready-made styles', href: '#styles' },
-      { sample: 'player', colour: '#0E0E13', dark: true, title: 'SVG, Lottie, GIF or WebM', href: '#formats' },
+      { sample: 'buddy', colour: '#C9B6FF', title: 'ai', href: '/animate-svg-with-ai' },
+      { sample: 'bloom', colour: '#2B0A33', dark: true, title: 'styles', href: '#styles' },
+      { sample: 'player', colour: '#0E0E13', dark: true, title: 'formats', href: '#formats' },
     ],
   },
   {
-    id: 'guides', name: 'Guides', groups: ['Export', 'Compare'],
+    id: 'guides', groups: ['export', 'compare'],
     cards: [
-      { sample: 'planet', colour: '#070919', dark: true, title: 'Four formats, measured', href: '/animated-svg-vs-lottie-vs-gif' },
-      { sample: 'layers', colour: '#0B3B34', dark: true, title: 'From Figma to a moving file', href: '/animate-figma-svg' },
+      { sample: 'planet', colour: '#070919', dark: true, title: 'measured', href: '/animated-svg-vs-lottie-vs-gif' },
+      { sample: 'layers', colour: '#0B3B34', dark: true, title: 'figma', href: '/animate-figma-svg' },
     ],
   },
 ]
@@ -44,7 +46,7 @@ const SHEET = 'site-menu'
 const noExport = () => {}
 
 /** The bar on the homepage and the guides. Its menus drop out of it, across the full width. */
-export function SiteNav({ home = false }: { home?: boolean }) {
+export function SiteNav({ locale, copy, home = false }: { locale: Locale; copy: NavCopy; home?: boolean }) {
   const theme = useAppTheme()
   const barRef = useRef<HTMLElement>(null)
   const timer = useRef<number>(undefined)
@@ -54,8 +56,8 @@ export function SiteNav({ home = false }: { home?: boolean }) {
   const [art, setArt] = useState<Record<string, string>>({})
   const [current, setCurrent] = useState<string | null>(null)
   const [pastHero, setPastHero] = useState(false)
-  const base = home ? '' : '/'
-  const at = (href: string) => href.startsWith('#') ? `${base}${href}` : href
+  const section = (id: string) => home ? `#${id}` : homeSection(locale, id)
+  const at = (href: Card['href']) => href.startsWith('#') ? section(href.slice(1)) : guidePath(locale, href as GuideId)
 
   useEffect(() => {
     const sections = new IntersectionObserver(entries => {
@@ -63,7 +65,7 @@ export function SiteNav({ home = false }: { home?: boolean }) {
         setCurrent(now => isIntersecting ? target.id : now === target.id ? null : now)
       }
     }, { rootMargin: '-45% 0px -54% 0px' })
-    PLAIN.forEach(([id]) => { const section = document.getElementById(id); if (section) sections.observe(section) })
+    PLAIN.forEach(id => { const target = document.getElementById(id); if (target) sections.observe(target) })
     const hero = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting))
     const start = document.querySelector('[data-hero]')
     if (start) hero.observe(start)
@@ -113,13 +115,13 @@ export function SiteNav({ home = false }: { home?: boolean }) {
       <div className={styles.scrim} aria-hidden="true" onClick={close} />
       <div className={styles.sheet} onPointerLeave={leave} onPointerEnter={() => { if (open) window.clearTimeout(timer.current) }}>
         <div className={styles.inner}>
-          <Link href="/" className={styles.brand} aria-label="Reframe home" onClick={close}>
+          <Link href={homePath(locale)} className={styles.brand} aria-label={copy.home} onClick={close}>
             <img src="/figma-icons/reframe-mark.svg" alt="" width={28} height={28} />
             <img src="/figma-icons/reframe-wordmark.svg" alt="" width={60} height={12} />
           </Link>
 
-          <nav className={styles.links} aria-label="Main">
-            {PANELS.map(({ id, name }) => (
+          <nav className={styles.links} aria-label={copy.main}>
+            {PANELS.map(({ id }) => (
               <button
                 key={id}
                 type="button"
@@ -136,20 +138,20 @@ export function SiteNav({ home = false }: { home?: boolean }) {
                   barRef.current?.querySelector<HTMLElement>(`[data-panel='${id}'] a`)?.focus()
                 }}
               >
-                {name}<CaretDownIcon size={12} weight="bold" aria-hidden="true" />
+                {copy[id]}<CaretDownIcon size={12} weight="bold" aria-hidden="true" />
               </button>
             ))}
-            {PLAIN.map(([id, label]) => (
-              <a key={id} href={`${base}#${id}`} data-track={`header:${id}`} aria-current={current === id ? 'true' : undefined} className={styles.link} onPointerEnter={leave} onClick={close}>{label}</a>
+            {PLAIN.map(id => (
+              <a key={id} href={section(id)} data-track={`header:${id}`} aria-current={current === id ? 'true' : undefined} className={styles.link} onPointerEnter={leave} onClick={close}>{copy[id]}</a>
             ))}
           </nav>
 
           <div className={styles.account}>
-            <ThemeToggle theme={theme} onChange={setAppTheme} />
-            <AuthControl onOpenExport={noExport} />
+            <ThemeToggle theme={theme} onChange={setAppTheme} toLight={copy.toLight} toDark={copy.toDark} />
+            <AuthControl onOpenExport={noExport} signIn={copy.signIn} />
             {/* The hero has its own main action, so this one waits until that is out of sight. */}
-            <Link href={EDITOR_PATH} data-track="header:editor" className={`${buttonClass({ variant: pastHero ? 'primary' : 'secondary', size: 'sm' })} ${styles.editor}`}>Open editor</Link>
-            <button type="button" data-opens="menu" aria-label={open === 'menu' ? 'Close menu' : 'Menu'} aria-expanded={open === 'menu'} aria-controls={SHEET} className={`${buttonClass({ size: 'sm', iconOnly: true })} ${styles.burger}`} onClick={() => press('menu')}>
+            <Link href={editorPath(locale)} data-track="header:editor" className={`${buttonClass({ variant: pastHero ? 'primary' : 'secondary', size: 'sm' })} ${styles.editor}`}>{copy.editor}</Link>
+            <button type="button" data-opens="menu" aria-label={open === 'menu' ? copy.closeMenu : copy.menu} aria-expanded={open === 'menu'} aria-controls={SHEET} className={`${buttonClass({ size: 'sm', iconOnly: true })} ${styles.burger}`} onClick={() => press('menu')}>
               {open === 'menu' ? <XIcon size={18} aria-hidden="true" /> : <ListIcon size={18} aria-hidden="true" />}
             </button>
           </div>
@@ -157,22 +159,24 @@ export function SiteNav({ home = false }: { home?: boolean }) {
 
         <div id={SHEET} className={styles.drop}>
           <div className={styles.dropInner}>
-            <nav className={styles.sections} aria-label="Sections">
-              {SECTIONS.map(([id, label]) => <a key={id} href={`${base}#${id}`} data-track={`menu:${id}`} onClick={close}>{label}</a>)}
+            <nav className={styles.sections} aria-label={copy.sections}>
+              {SECTIONS.map(id => <a key={id} href={section(id)} data-track={`menu:${id}`} onClick={close}>{copy[id]}</a>)}
+              {/* Phones have no room for it in the bar. */}
+              <Link href={editorPath(locale)} data-track="menu:editor" className={`${buttonClass({ variant: 'primary', size: 'lg' })} ${styles.menuEditor}`} onClick={close}>{copy.editor}</Link>
             </nav>
-            {PANELS.map(({ id, name, cards, groups }) => (
-              <nav key={id} className={styles.panel} data-panel={id} aria-label={name}>
+            {PANELS.map(({ id, cards, groups }) => (
+              <nav key={id} className={styles.panel} data-panel={id} aria-label={copy[id]}>
                 {cards.map(({ sample, colour, dark, title, href }) => (
                   <Link key={href} href={at(href)} data-track={`menu:${href}`} className={styles.card} data-dark={dark} style={{ '--tile': colour } as CSSProperties} onClick={close}>
                     <span className={styles.cardArt} aria-hidden="true" dangerouslySetInnerHTML={{ __html: art[sample] ?? '' }} />
-                    <span className={styles.cardTitle}>{title}<ArrowRightIcon size={18} weight="bold" aria-hidden="true" /></span>
+                    <span className={styles.cardTitle}>{copy.cards[title]}<ArrowRightIcon size={18} weight="bold" aria-hidden="true" /></span>
                   </Link>
                 ))}
-                {GUIDE_GROUPS.filter(group => groups.includes(group.name)).map(group => (
-                  <div key={group.name} className={styles.group}>
-                    <p>{group.name}</p>
+                {guideGroups(locale).filter(group => groups.includes(group.id) && group.pages.length).map(group => (
+                  <div key={group.id} className={styles.group}>
+                    <p>{copy.groups[group.id]}</p>
                     <ul>{group.pages.map(page => <li key={page.path}><Link href={page.path} data-track={`menu:${page.path}`} onClick={close}>{page.label}</Link></li>)}</ul>
-                    {id === 'product' && <a href={`${base}#how`} data-track="menu:how" className={`${buttonClass({ size: 'sm' })} ${styles.more}`} onClick={close}>See how it works</a>}
+                    {id === 'product' && <a href={section('how')} data-track="menu:how" className={`${buttonClass({ size: 'sm' })} ${styles.more}`} onClick={close}>{copy.seeHow}</a>}
                   </div>
                 ))}
               </nav>

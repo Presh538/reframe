@@ -87,12 +87,14 @@
   font: 400 15px/22px var(--font-geist-sans), sans-serif;
   caret-color: var(--accent);
 }
+.input:focus { font-size: var(--field-font, 15px); }
 .input::placeholder { color: var(--ui-text-soft); opacity: 1; }
 .edge:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hint { padding-left: 10px; color: var(--ui-text-soft); font-size: 12px; line-height: 18px; }
 .note { margin: 12px 0 0; color: var(--ui-text-soft); font-size: 12px; line-height: 18px; }
-.phone { display: none; }
+/* Nothing can be dragged in by touch. */
+@media (hover: none) { .hint[data-drop] { visibility: hidden; } }
 
 /* ── The drawings ── */
 
@@ -154,15 +156,15 @@
   .tile:hover .open { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* The editor does not run on phones: show the motion, and a way to come back to it. */
 @media (max-width: 767px) {
   .page { --nav: 56px; }
-  .edge, .note { display: none; }
-  .lead { margin-bottom: 0; }
-  .phone { display: block; margin-top: 20px; color: var(--ui-text-soft); font-size: 14px; --btn-md: 40px; --btn-font: 14px; }
-  .phone p { margin: 0 0 -20px; }
+  .box { --btn-lg: 44px; --btn-font: 14px; }
+  /* Two lines, so the example can be read. */
+  .input { height: 64px; }
+  /* The button says the same. */
+  .hint { display: none; }
+  .actions { justify-content: flex-end; }
   .gallery { --size: clamp(84px, min(33vw, 25vh), 200px); }
-  .tile { pointer-events: none; }
 }
 
 .drop {
@@ -183,3 +185,5 @@
   .art * { animation: none !important; }
   .tile, .open { transition: none; }
 }
+/* The Spanish example takes three lines here. */
+@media (max-width: 359px) { .box .input { height: 84px; } }

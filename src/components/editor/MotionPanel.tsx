@@ -3,11 +3,11 @@
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/ssr'
 import { useEffect, useState } from 'react'
 import { motion } from 'motion/react'
-import { Button } from '@/components/ui/Button'
+import { Button, CloseButton } from '@/components/ui/Button'
 import { Segmented } from '@/components/ui/Segmented'
 import { Slider } from '@/components/ui/Slider'
 import { easingPath } from '@/lib/easing-curve'
-import { SPRING } from '@/lib/motion'
+import { SHEET, SPRING } from '@/lib/motion'
 import { liveSvgRef, selectCanPlay, useEditorStore } from '@/lib/store/editor'
 import { computeSequenceDuration } from '@/lib/svg/animate'
 import { DEFAULT_ARTWORK, DEFAULT_PARAMS, EASING_CSS, type AnimParams, type EasingType } from '@/types'
@@ -32,17 +32,39 @@ type Tab = 'motion' | 'artwork'
 const TABS = [{ value: 'motion', label: 'Motion' }, { value: 'artwork', label: 'Artwork' }] as const
 
 /** Right of the canvas: adjust the animation that was chosen on the left, and the artwork itself. */
-export function MotionPanel({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+export function MotionPanel({ open, onToggle, sheet }: { open: boolean; onToggle: () => void; /** Over the lower half of a phone, showing this. */ sheet?: Tab }) {
   const params = useEditorStore(s => s.params)
   const resetParams = useEditorStore(s => s.resetParams)
   const artwork = useEditorStore(s => s.artwork)
   const updateArtwork = useEditorStore(s => s.updateArtwork)
-  const [tab, setTab] = useState<Tab>('motion')
+  const [ownTab, setTab] = useState<Tab>('motion')
+  const tab = sheet ?? ownTab
   const changed = tab === 'motion'
     ? (Object.keys(DEFAULT_PARAMS) as (keyof AnimParams)[]).some(key => params[key] !== DEFAULT_PARAMS[key])
     : artwork.background !== null || artwork.padding > 0 || Object.keys(artwork.colors).length > 0
   const reset = () => (tab === 'motion' ? resetParams() : updateArtwork(DEFAULT_ARTWORK))
   const label = open ? 'Hide settings' : 'Show settings'
+  const resetButton = changed && (
+    <Button variant="ghost" size="sm" className={styles.push} title={tab === 'motion' ? 'Back to the starting settings' : 'Back to the original artwork'} onClick={reset}>Reset</Button>
+  )
+
+  if (sheet) {
+    const title = TABS.find(t => t.value === sheet)!.label
+    return (
+      <motion.div className={layoutStyles.motion} data-buttons="canvas" {...SHEET}>
+        <section className={`${styles.card} ${styles.sheet}`} aria-label={title}>
+          <div className={styles.head}>
+            <h2 className={styles.sheetTitle}>{title}</h2>
+            {resetButton}
+            <CloseButton onClick={onToggle} className={changed ? undefined : styles.push} />
+          </div>
+          <div className={`${styles.settings} scrollbar-thin`}>
+            {tab === 'motion' ? <MotionSettings params={params} /> : <ArtworkSettings />}
+          </div>
+        </section>
+      </motion.div>
+    )
+  }
 
   return (
     <motion.div
@@ -57,7 +79,7 @@ export function MotionPanel({ open, onToggle }: { open: boolean; onToggle: () =>
       <section className={styles.card} aria-label="Settings">
         <div className={styles.head} style={{ padding: open ? '0 4px 0 3px' : 4 }}>
           {open && <div className={styles.tabs}><Segmented label="Settings" options={TABS} value={tab} onChange={setTab} panelId="settings" /></div>}
-          {open && changed && <Button variant="ghost" size="sm" className={styles.push} title={tab === 'motion' ? 'Back to the starting settings' : 'Back to the original artwork'} onClick={reset}>Reset</Button>}
+          {open && resetButton}
           <Button
             variant="ghost" size="sm" iconOnly
             className={`${styles.fold} ${open && !changed ? styles.push : ''}`}

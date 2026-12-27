@@ -11,7 +11,7 @@ const N = FREE_CLEAN_EXPORTS_PER_MONTH
 
 /** For FAQ answers to "is it free?". */
 export const FREE_TIER =
-  `Animating is free and needs no account. A free account adds ${N} clean exports a month in any format: GIF, WebM, Lottie or animated SVG. Without an account you can export GIF and WebM with a small Reframe watermark.`
+  `Animating is free and needs no account. A free account adds ${N} clean exports a month in any format: GIF, WebM, Lottie, CSS or animated SVG. Without an account you can export GIF and WebM with a small Reframe watermark.`
 
 /** For the follow-up: what paying gets you. */
 export const PAID_OPTIONS =

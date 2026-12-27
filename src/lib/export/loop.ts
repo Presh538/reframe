@@ -128,6 +128,26 @@ const seconds = (value: string): number => {
   return /ms\s*$/.test(value) ? n / 1000 : n
 }
 
+/**
+ * How solid each element is when nothing moves it, wherever that is set: an
+ * attribute, its own style or a rule in the file.
+ */
+function restingOpacities(clone: SVGSVGElement, elements: SVGElement[]): number[] {
+  const host = document.createElement('div')
+  host.hidden = true
+  host.innerHTML = '<style>[data-rf-still] * { animation: none !important }</style>'
+  host.setAttribute('data-rf-still', '')
+  host.append(clone)
+  document.body.append(host)
+  const found = elements.map(el => {
+    const opacity = parseFloat(getComputedStyle(el).opacity)
+    return Number.isFinite(opacity) ? opacity : 1
+  })
+  host.remove()
+  clone.remove()
+  return found
+}
+
 /** Applies the above to a cloned SVG. `cycle` is in seconds. */
 export function makeSelfLooping(clone: SVGSVGElement, cycle: number): void {
   const styleEl = clone.querySelector<SVGStyleElement>('style[data-rf]')
@@ -137,7 +157,10 @@ export function makeSelfLooping(clone: SVGSVGElement, cycle: number): void {
   const written = new Map<string, string>()
   let css = ''
 
-  animatedElements(clone).forEach(el => {
+  const elements = animatedElements(clone)
+  const opacities = restingOpacities(clone, elements)
+
+  elements.forEach((el, i) => {
     const style = el.style
     if (style.animationIterationCount === 'infinite') return // already repeats
     const frames = keyframes.get(style.animationName)
@@ -150,8 +173,7 @@ export function makeSelfLooping(clone: SVGSVGElement, cycle: number): void {
       direction: style.animationDirection || 'normal',
       easing: style.animationTimingFunction || 'ease',
     }
-    const parsedOpacity = parseFloat(style.opacity || el.getAttribute('opacity') || '1')
-    const resting = Number.isFinite(parsedOpacity) ? parsedOpacity : 1
+    const resting = opacities[i]
     const key = JSON.stringify([style.animationName, timing, resting])
     let name = written.get(key)
     if (!name) {

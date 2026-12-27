@@ -15,6 +15,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { ValidateSvgResponse, SvgLayerInfo } from '@/types'
 import { checkRateLimit, RateLimitUnavailableError } from '@/lib/rate-limit'
+import { stripExternalRefs } from '@/lib/svg/external-refs'
 
 // ── Route segment config ──────────────────────────────────────
 // Raise the default 4 MB body limit so large SVG files can pass through.
@@ -41,10 +42,9 @@ const RequestSchema = z.object({
 //     state and trigger side-effects without script, and bypass CSP in some browsers
 //
 // Note: <use> is intentionally allowed because it has legitimate SVG sprite uses;
-// external hrefs on <use> are caught by EXTERNAL_REFS below.
+// external hrefs on <use> are taken out by stripExternalRefs below.
 const FORBIDDEN_ELEMENTS = /<(script|foreignObject|iframe|embed|object|link|image|feImage|animate|set|animateTransform|animateMotion)[\s>/]/gi
 const FORBIDDEN_ATTRS = /\s(on\w+(?=\s*=)|javascript:)/gi
-const EXTERNAL_REFS = /\s(href|src|xlink:href)\s*=\s*["'](?!#|data:image\/(png|jpeg|gif|webp))/gi
 
 // ── Handler ───────────────────────────────────────────────────
 export async function POST(request: Request) {
@@ -85,10 +85,10 @@ export async function POST(request: Request) {
     .replace(FORBIDDEN_ELEMENTS, '<!-- removed -->')  // String.replace resets lastIndex
     .replace(FORBIDDEN_ATTRS, ' data-removed$1')
 
-  EXTERNAL_REFS.lastIndex = 0
-  if (EXTERNAL_REFS.test(svg)) {
+  const local = stripExternalRefs(sanitized)
+  if (local !== sanitized) {
     warnings.push('External references detected and stripped.')
-    sanitized = sanitized.replace(EXTERNAL_REFS, ' data-href-removed ')
+    sanitized = local
   }
 
   // ── Basic structural validation ───────────────────────────────

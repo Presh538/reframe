@@ -27,7 +27,7 @@ export function sameArtwork(a: string, b: string): boolean {
 }
 
 /** cyrb53: fast, synchronous, and only ever used to compare, never to secure. */
-function hash(text: string): string {
+export function hash(text: string): string {
   let h1 = 0xdeadbeef
   let h2 = 0x41c6ce57
   for (let i = 0; i < text.length; i++) {

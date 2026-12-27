@@ -6,7 +6,7 @@ import { Segmented } from '@/components/ui/Segmented'
 import { Slider } from '@/components/ui/Slider'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { useEditorStore, selectCanExport, selectSvgReady, liveSvgRef } from '@/lib/store/editor'
+import { useEditorStore, selectCanExport, selectSvgReady, liveSvgRef, redoEditor, undoEditor } from '@/lib/store/editor'
 import { addBackground } from '@/lib/svg/artwork'
 import { runExport } from '@/lib/export/runExport'
 import {
@@ -31,7 +31,8 @@ import { CodeSheet } from '@/components/ui/CodeSheet'
 import { AuthControl } from '@/components/editor/AuthControl'
 import { ProjectTitle } from '@/components/projects/ProjectTitle'
 import { SaveStatus } from '@/components/projects/SaveStatus'
-import { CheckIcon, DownloadSimpleIcon, HandIcon, HouseIcon, UploadSimpleIcon } from '@phosphor-icons/react/ssr'
+import { useStore } from 'zustand'
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, CheckIcon, DownloadSimpleIcon, HandIcon, HouseIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react/ssr'
 import Link from 'next/link'
 import { animatedElements, computeCycleDuration } from '@/lib/svg/animate'
 import { describeLottieLosses, findLottieLosses } from '@/lib/export/lottie'
@@ -207,6 +208,7 @@ export function TopBar({
         {/* ── Right: view, theme, plan, account ── */}
         <div className={`${topbarStyles.card} ${topbarStyles.actions}`}>
           <ViewControls />
+          <History />
           <ThemeToggle theme={theme} onChange={setAppTheme} />
           <PlanControl onBilling={() => setBillingOpen(true)} />
           <span className={topbarStyles.account}><AuthControl onOpenExport={reopenExport} /></span>
@@ -269,6 +271,22 @@ export function TopBar({
   )
 }
 
+/** For touch, where there is no keyboard to undo with. */
+function History() {
+  const canUndo = useStore(useEditorStore.temporal, s => s.pastStates.length > 0)
+  const canRedo = useStore(useEditorStore.temporal, s => s.futureStates.length > 0)
+  return (
+    <>
+      <Button variant="ghost" size="sm" iconOnly className={topbarStyles.history} aria-label="Undo" disabled={!canUndo} onClick={undoEditor}>
+        <ArrowUUpLeftIcon size={16} aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="sm" iconOnly className={topbarStyles.history} aria-label="Redo" disabled={!canRedo} onClick={redoEditor}>
+        <ArrowUUpRightIcon size={16} aria-hidden="true" />
+      </Button>
+    </>
+  )
+}
+
 /** Move the canvas, and back to 100%. */
 function ViewControls() {
   const zoom = useEditorStore(s => s.zoom)
@@ -294,6 +312,12 @@ function ViewControls() {
         {percent}
       </Button>
       <span className={`${topbarStyles.divider} ${topbarStyles.view}`} aria-hidden="true" />
+      {/* Where those are hidden, fingers can still zoom in, so there is a way back. */}
+      {zoom > 1 && (
+        <Button size="sm" className={topbarStyles.zoomedIn} aria-label={`Zoom ${percent}. Reset the view`} onClick={resetView}>
+          {percent} <XIcon size={12} aria-hidden="true" />
+        </Button>
+      )}
     </>
   )
 }
@@ -370,12 +394,12 @@ function PlanControl({ onBilling }: { onBilling: () => void }) {
 const QUALITY_STEPS = [10, 25, 50, 75, 90, 100]
 const FPS_STEPS = [5, 10, 16, 20, 25, 33, 50]
 
-const ANIMATE_FORMATS: { value: ExportFormat; label: string; locked?: boolean }[] = [
+const ANIMATE_FORMATS: { value: ExportFormat; label: string }[] = [
   { value: 'gif',    label: 'GIF'    },
   { value: 'webm',   label: 'WebM'   },
   { value: 'lottie', label: 'Lottie' },
   { value: 'svg',    label: 'SVG'    },
-  { value: 'css',    label: 'CSS',    locked: true },
+  { value: 'css',    label: 'CSS'    },
 ]
 
 function ExportModal({
@@ -508,10 +532,7 @@ function ExportModal({
               <div>
                 <Segmented
                   label="Format"
-                  options={formatOptions.map(fmt => {
-                    const locked = (fmt as { locked?: boolean }).locked ?? false
-                    return { value: fmt.value as string, label: locked ? `${fmt.label} soon` : fmt.label, disabled: locked }
-                  })}
+                  options={formatOptions.map(({ value, label }) => ({ value: value as string, label }))}
                   value={appMode === 'animate' ? format : format3d}
                   onChange={value => appMode === 'animate'
                     ? setFormat(value as ExportFormat)
@@ -520,8 +541,8 @@ function ExportModal({
               </div>
             </div>
 
-            {/* Lottie has no quality or frame rate to set. */}
-            {!(appMode === 'animate' && format === 'lottie') && (
+            {/* Only formats made of frames have a quality and a frame rate. */}
+            {(appMode === '3d' || canWatermark(format)) && (
               <>
                 <div className={exportStyles.row}>
                   <span>Quality</span>

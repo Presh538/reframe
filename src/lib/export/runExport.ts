@@ -88,10 +88,9 @@ export async function runExport({
       onSuccess('WebM downloaded')
 
     } else if (format === 'css') {
-      const { exportCss, downloadText } = await import('./css')
-      const css = exportCss(svgEl, animation)
-      downloadText(css, `reframe-${animation.id}.css`, 'text/css')
-      onSuccess('CSS exported ✓')
+      const { exportCss } = await import('./css')
+      exportCss(svgEl, animation.id, animation.name, params.loop !== 'once', background)
+      onSuccess('CSS and HTML downloaded')
 
     } else if (format === 'lottie') {
       const { exportLottie } = await import('./lottie')

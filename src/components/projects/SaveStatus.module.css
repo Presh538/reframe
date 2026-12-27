@@ -39,5 +39,12 @@
 
 /* When the top bar is short of room, the file's name matters more. Problems keep their button. */
 @container topbar (max-width: 480px) {
-  span.status { display: none; }
+  span.status,
+  .wrap .attention span { display: none; }
+  /* "Sign in" is also at the end of the bar. */
+  .signIn.signIn { display: none; }
 }
+
+/* On a phone the message is as wide as the bar. */
+[data-phone] .wrap { position: static; }
+[data-phone] .card { right: 0; width: auto; }

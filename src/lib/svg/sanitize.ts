@@ -10,6 +10,7 @@
 import type { SvgLayerInfo } from '@/types'
 import { renameClashingIds } from './clashing-ids'
 import { expandUses } from './expand-use'
+import { wellFormedSvg } from './well-formed'
 
 // ── DOMPurify (client-only) ───────────────────────────────────
 
@@ -25,7 +26,7 @@ export async function sanitizeSvgClient(raw: string): Promise<string> {
   const form = document.createElement('form')
   const named = renameClashingIds(expandUses(raw), id => id in document || id in form)
 
-  return DOMPurify.sanitize(named, {
+  const clean = DOMPurify.sanitize(named, {
     USE_PROFILES: { svg: true, svgFilters: true },
     // Remove elements that have no place in a display SVG
     FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'embed', 'object', 'link'],
@@ -37,6 +38,8 @@ export async function sanitizeSvgClient(raw: string): Promise<string> {
       'onscroll', 'onwheel',
     ],
   })
+  // Without a drawing in it, the caller says what is wrong with the file.
+  return wellFormedSvg(clean) ?? clean
 }
 
 // ── File validation ───────────────────────────────────────────
@@ -47,11 +50,13 @@ const MAX_BYTES = 50 * 1024 * 1024
 export interface FileValidationResult {
   ok: boolean
   error?: string
+  /** Too big, rather than not an SVG. */
+  tooLarge?: boolean
 }
 
 export function validateSvgFile(file: File): FileValidationResult {
   if (file.size > MAX_BYTES) {
-    return { ok: false, error: `File too large (max 50 MB). Got ${(file.size / 1024 / 1024).toFixed(1)} MB.` }
+    return { ok: false, tooLarge: true, error: `File too large (max 50 MB). Got ${(file.size / 1024 / 1024).toFixed(1)} MB.` }
   }
 
   const isSvgMime = file.type === 'image/svg+xml'

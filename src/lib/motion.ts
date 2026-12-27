@@ -25,3 +25,11 @@ export const SPRING = {
   /** Snappy tap feedback — play button, icon micro-animations */
   snappy:   { type: 'spring', stiffness: 600, damping: 18 } satisfies Transition,
 } as const
+
+/** A panel over the lower half of a phone. */
+export const SHEET = {
+  initial: { opacity: 0, y: 24 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: 24, transition: { duration: 0.12 } },
+  transition: { type: 'spring', stiffness: 420, damping: 36 },
+} as const

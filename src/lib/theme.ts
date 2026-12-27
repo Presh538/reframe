@@ -1,6 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useSyncExternalStore } from 'react'
+import { THEMED_PATHS } from '@/lib/seo/pages'
 
 export type AppTheme = 'light' | 'dark'
 
@@ -45,7 +46,13 @@ export function useAppTheme(): AppTheme {
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = read()
-    return () => { delete document.documentElement.dataset.theme }
+    return () => {
+      // The next page may be themed as well. Taking the mark off in between flashes
+      // dark, and Safari keeps that colour behind its address bar.
+      requestAnimationFrame(() => {
+        if (!THEMED_PATHS.includes(location.pathname)) delete document.documentElement.dataset.theme
+      })
+    }
   }, [])
   return theme
 }

@@ -72,3 +72,8 @@
 }
 
 .track[aria-disabled='true'] .head { display: none; }
+
+/* On a phone the playhead says the time. */
+[data-phone] .time { display: none; }
+[data-phone] .track { margin: 0 26px 0 22px; }
+[data-keyboard] .bar { display: none; }

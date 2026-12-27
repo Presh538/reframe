@@ -168,7 +168,7 @@ export function trackLibraryItemSelected(props: {
   itemId:   string
   itemName: string
   category: string
-  source:   'editor' | '3d' | 'start'
+  source:   'editor' | '3d' | 'start' | 'projects'
 }) {
   capture('library_item_selected', props)
 }

@@ -58,7 +58,9 @@ function useResumeAfterSignIn(isSignedIn: boolean | undefined, onOpenExport: () 
   }, [isSignedIn, onOpenExport, toast])
 }
 
-function AuthControlInner({ onOpenExport }: { onOpenExport: () => void }) {
+type Props = { onOpenExport: () => void; signIn?: string }
+
+function AuthControlInner({ onOpenExport, signIn = 'Sign in' }: Props) {
   const { isLoaded, isSignedIn } = useAuth()
   useResumeAfterSignIn(isSignedIn, onOpenExport)
 
@@ -93,14 +95,14 @@ function AuthControlInner({ onOpenExport }: { onOpenExport: () => void }) {
 
   return (
     <SignInButton mode="modal">
-      <Button size="sm" onClick={forgetSignInIntent}>Sign in</Button>
+      <Button size="sm" onClick={forgetSignInIntent}>{signIn}</Button>
     </SignInButton>
   )
 }
 
-export function AuthControl({ onOpenExport }: { onOpenExport: () => void }) {
+export function AuthControl(props: Props) {
   // Guarded at the boundary so the Clerk hook is never called without a
   // provider mounted above it.
   if (!CLERK_CONFIGURED) return null
-  return <AuthControlInner onOpenExport={onOpenExport} />
+  return <AuthControlInner {...props} />
 }

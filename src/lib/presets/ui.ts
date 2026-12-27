@@ -19,7 +19,10 @@ export const uiPresets: Preset[] = [
         e.style.setProperty('--rf-L', String(L))
         e.style.strokeDasharray = String(L)
         e.style.strokeDashoffset = String(L)
-        if (!e.getAttribute('stroke')) e.setAttribute('stroke', 'currentColor')
+        if (!e.getAttribute('stroke')) {
+          e.setAttribute('stroke', 'currentColor')
+          e.setAttribute('data-rf-stroke-added', '1')
+        }
         const delay = p.delay + (i * 0.12) / p.speed
         B.anim(e, `rf-ck ${d} ${delay.toFixed(3)}s ${B.iter(p)} ${B.dir(p)} both ${B.ease(p)}`, delay)
       })

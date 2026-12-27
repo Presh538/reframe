@@ -1,0 +1,34 @@
+# Reframe
+
+> Reframe (https://reframeo.com/es) es un animador de SVG gratuito que funciona en el navegador. Subes un SVG, describes en español cómo debe moverse o eliges uno de los 35 estilos, y lo exportas como SVG animado, CSS con su HTML, GIF, WebM o Lottie JSON. Sin código y sin After Effects.
+
+## Datos clave
+
+- Nombre: Reframe. Web en español: https://reframeo.com/es
+- Precio: animar es gratis y no necesita cuenta. La cuenta gratuita incluye 3 exportaciones al mes sin marca de agua en cualquier formato y 10 generaciones con IA. Project Pass: 9 USD, pago único, exportaciones ilimitadas de un diseño durante 30 días y 20 generaciones con IA. Pro: 12 USD al mes, exportaciones ilimitadas y 300 generaciones con IA al mes. 25 créditos de IA: 2,99 USD.
+- Marca de agua: sin cuenta, o después de las 3 exportaciones gratuitas, GIF y WebM se exportan con una pequeña marca de agua. SVG animado y Lottie nunca llevan marca de agua y necesitan una cuenta gratuita con exportaciones disponibles, un Project Pass o Pro.
+- Idioma: la web está en español; los menús del editor están en inglés; a la IA se le puede escribir en español.
+- Entrada: archivos SVG de hasta 50 MB. Salida: SVG animado, CSS con su HTML, GIF, WebM y Lottie JSON.
+- Uso comercial: permitido. Reframe no reclama la propiedad ni pide que lo mencionen.
+- Reframe, el animador de SVG, está en reframeo.com y no tiene relación con otros productos llamados Reframe.
+
+## Preguntas frecuentes
+
+- **¿Cómo se anima un SVG con IA?** Sube el SVG a Reframe, escribe cómo debe moverse, ajusta el resultado y expórtalo.
+- **¿Cómo se convierte un SVG en Lottie sin After Effects?** Anima el SVG en Reframe y elige Lottie al exportar. El dibujo de líneas, los recortes, el desenfoque, los cambios de color y la inclinación no pasan a Lottie; Reframe avisa antes de descargar.
+- **¿Qué formato conviene?** SVG animado para páginas web, Lottie para apps con reproductor Lottie, GIF para correo, chat y presentaciones, y WebM donde se reproduzca vídeo.
+- **¿Hay una alternativa gratuita a SVGator?** La cuenta gratuita de Reframe incluye 3 SVG animados o Lottie al mes. El plan gratuito de SVGator solo exporta SVG estático (comprobado el 23 de noviembre de 2026).
+
+## Guías
+
+- [Inicio](https://reframeo.com/es)
+- [Animar SVG con IA](https://reframeo.com/es/animar-svg-con-ia)
+- [Animar un logo](https://reframeo.com/es/animar-logo)
+- [Iconos animados SVG](https://reframeo.com/es/iconos-animados-svg)
+- [Animación de carga SVG](https://reframeo.com/es/animacion-de-carga-svg)
+- [Animar un diseño de Figma](https://reframeo.com/es/animar-svg-de-figma)
+- [Animar SVG gratis](https://reframeo.com/es/animar-svg-gratis)
+- [SVG a GIF](https://reframeo.com/es/svg-a-gif)
+- [SVG a Lottie](https://reframeo.com/es/svg-a-lottie)
+- [SVG animado, Lottie o GIF](https://reframeo.com/es/svg-animado-lottie-o-gif)
+- [Alternativa a SVGator](https://reframeo.com/es/alternativa-a-svgator)

@@ -8,6 +8,7 @@ import { animatedElements, clearAnimations, computeCycleDuration, hasMeaningfulG
 import { listColors, padFrame, paintArtwork, readFrame, readPaints, setFrame, type Frame, type Paint } from '@/lib/svg/artwork'
 import { playbackClock, seekTo } from '@/lib/svg/playback'
 import DOMPurify from 'dompurify'
+import { parsesAsSvg, readSvgText, wellFormedSvg } from '@/lib/svg/well-formed'
 import { validateSvgFile, sanitizeSvgClient, normalizeSvgElement, extractLayerInfo } from '@/lib/svg/sanitize'
 import { autoGroupSvg } from '@/lib/svg/autoGroup'
 import layoutStyles from './EditorLayout.module.css'
@@ -26,9 +27,15 @@ import { PartOutlines } from './ai/PartOutlines'
 
 const ZOOM_MIN = 0.1
 const ZOOM_MAX = 1        // Cap at 100% — preview fits the SVG at native size
+const TOUCH_ZOOM_MAX = 4  // A phone's preview is small, so fingers can go closer
 const ZOOM_FACTOR = 1.08  // per scroll tick
 
-export function PreviewStage() {
+const DRAWS = /<(path|rect|circle|ellipse|line|polyline|polygon|text)[\s>/]/i
+const NOTHING_IN_IT = 'There are no shapes in this file. It may be cut off, so export it as SVG again and try that one.'
+const UNREADABLE = 'This file can’t be read as an SVG. Export it as SVG again and try that one.'
+
+/** `onArrival` is called once a file from another screen has opened, or turned out not to. */
+export function PreviewStage({ onArrival }: { onArrival?: () => void }) {
   const containerRef  = useRef<HTMLDivElement>(null)
   const canvasRef     = useRef<HTMLDivElement>(null)   // receives the CSS transform
   const sectionRef    = useRef<HTMLElement>(null)
@@ -238,6 +245,68 @@ export function PreviewStage() {
     return () => section.removeEventListener('wheel', handler)
   }, [applyTransform, setZoom, svgReady])
 
+  // ── Fingers → pinch to zoom, drag to look around ──────────────
+  // Zoomed out fully the artwork always fits, so it returns to the middle and
+  // cannot be lost. There is nothing to drag until it is larger than that.
+  const lastTouch = useRef(0)
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section || !svgReady) return
+    const fingers = new Map<number, { x: number; y: number }>()
+
+    /** The middle of the fingers, from the centre of the stage, and how far apart they are. */
+    const grip = () => {
+      const [a, b = a] = [...fingers.values()]
+      const rect = section.getBoundingClientRect()
+      return {
+        x: (a.x + b.x) / 2 - rect.left - rect.width / 2,
+        y: (a.y + b.y) / 2 - rect.top - rect.height / 2,
+        apart: Math.hypot(a.x - b.x, a.y - b.y),
+      }
+    }
+
+    const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return
+      lastTouch.current = Date.now()
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    }
+    const move = (e: PointerEvent) => {
+      if (!fingers.has(e.pointerId) || fingers.size > 2) return
+      const before = grip()
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      const after = grip()
+      const { zoom, panX, panY } = view.current
+      if (fingers.size === 1 && zoom <= 1) return
+      const next = before.apart ? Math.min(Math.max(zoom * (after.apart / before.apart), 1), TOUCH_ZOOM_MAX) : zoom
+      const limit = (size: number) => (size * (next - 1)) / 2
+      const within = (value: number, most: number) => Math.min(Math.max(value, -most), most)
+      view.current = {
+        zoom: next,
+        panX: within(after.x + (panX - before.x) * (next / zoom), limit(section.clientWidth)),
+        panY: within(after.y + (panY - before.y) * (next / zoom), limit(section.clientHeight)),
+      }
+      // Drawn again at the new size when the fingers lift, or it would stay blurred.
+      if (canvasRef.current) canvasRef.current.style.willChange = 'transform'
+      applyTransform()
+      if (next !== zoom) setZoom(next)
+    }
+    const up = (e: PointerEvent) => {
+      if (!fingers.delete(e.pointerId)) return
+      lastTouch.current = Date.now()
+      if (!fingers.size && view.current.zoom > 1 && canvasRef.current) canvasRef.current.style.willChange = 'auto'
+    }
+    section.addEventListener('pointerdown', down)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    return () => {
+      section.removeEventListener('pointerdown', down)
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }, [applyTransform, setZoom, svgReady])
+
   // ── isPanMode → persistent cursor ─────────────────────────────
   useEffect(() => {
     if (!sectionRef.current) return
@@ -300,18 +369,30 @@ export function PreviewStage() {
     svgRef.current && e.target instanceof Element && svgRef.current.contains(e.target) ? partAt(svgRef.current, e.target, inside) : null
   const canChoose = svgReady && !isPanMode
 
+  /** Browsers repeat a tap as mouse events a moment later. */
+  const fromTouch = () => Date.now() - lastTouch.current < 700
+  const lastTap = useRef({ at: 0, x: 0, y: 0 })
+
   const onPartClick = (e: React.MouseEvent) => {
-    // The second click of a double click goes one level in, below.
-    if (!canChoose || isSpaceDown.current || e.detail > 1) return
+    if (!canChoose || isSpaceDown.current) return
+    if (fromTouch()) {
+      // Not every phone reports a double tap, so it is recognised here.
+      const { at, x, y } = lastTap.current
+      const twice = Date.now() - at < 350 && Math.hypot(e.clientX - x, e.clientY - y) < 30
+      lastTap.current = { at: twice ? 0 : Date.now(), x: e.clientX, y: e.clientY }
+      if (twice) { goInside(e); return }
+    } else if (e.detail > 1) return // The second click of a double click goes one level in, below.
     useAiStore.getState().choose(partUnder(e), e.shiftKey || e.metaKey || e.ctrlKey)
   }
   const onPartDoubleClick = (e: React.MouseEvent) => {
-    if (!canChoose || isSpaceDown.current) return
+    if (canChoose && !isSpaceDown.current && !fromTouch()) goInside(e)
+  }
+  const goInside = (e: React.MouseEvent) => {
     const part = partUnder(e, useAiStore.getState().parts.at(-1)?.id)
     if (part) useAiStore.getState().choose(part)
   }
   const onPartHover = (e: React.MouseEvent) => {
-    const part = canChoose && !isPanning.current && !isSpaceDown.current ? partUnder(e) : null
+    const part = canChoose && !fromTouch() && !isPanning.current && !isSpaceDown.current ? partUnder(e) : null
     setHovered(now => (now?.id === part?.id ? now : part))
   }
 
@@ -332,13 +413,12 @@ export function PreviewStage() {
 
 
   // ── SVG injection ─────────────────────────────────────────────
-  const injectSvg = useCallback((source: string) => {
+  const injectSvg = useCallback((stored: string) => {
     if (!containerRef.current) return
 
-    // Quick structural check before touching the DOM
-    const probe = new DOMParser().parseFromString(source, 'image/svg+xml')
-    if (probe.querySelector('parsererror')) { toast('Could not parse SVG', 'error'); return }
-    if (!probe.querySelector('svg')) { toast('This doesn’t look like an SVG file', 'error'); return }
+    // Artwork kept from before uploads were repaired can still need it.
+    const source = wellFormedSvg(stored)
+    if (!source) { toast(UNREADABLE, 'error'); return }
 
     // innerHTML injection is far more reliable than DOMParser + appendChild:
     //   • <style> blocks apply correctly (same document context)
@@ -569,9 +649,12 @@ export function PreviewStage() {
       return
     }
     const isLatest = beginFile()
-    const raw = await file.text()
+    const raw = await readSvgText(file)
     const sanitized = await sanitizeSvgClient(raw)
     const load = (source: string, layers: SvgLayerInfo) => {
+      // Checked before anything is replaced, so a bad file never costs the artwork already open.
+      if (!parsesAsSvg(source)) { toast(UNREADABLE, 'error'); return }
+      if (!DRAWS.test(source)) { toast(NOTHING_IN_IT, 'error'); return }
       startAfresh(artworkIdFor(source, file.name))
       setSvgSource(source, file.name, layers)
       setActivePreset(null)
@@ -590,6 +673,8 @@ export function PreviewStage() {
       if (svgEl) {
         normalizeSvgElement(svgEl)
         load(sanitized, extractLayerInfo(svgEl))
+      } else {
+        toast(UNREADABLE, 'error')
       }
     }
 
@@ -628,7 +713,7 @@ export function PreviewStage() {
   // A file picked on the home screen arrives here.
   useEffect(() => {
     const file = takeIncomingFile()
-    if (file) void handleFile(file)
+    if (file) void handleFile(file).finally(onArrival)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -685,6 +770,7 @@ export function PreviewStage() {
         outline: '2px dashed',
         outlineColor: isDragOver ? 'rgba(249,115,22,0.35)' : 'transparent',
         outlineOffset: -8,
+        touchAction: 'none',
       }}
     >
       {/* ── Zoomable / pannable canvas ────────────────────────── */}

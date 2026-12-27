@@ -8,6 +8,11 @@
 .footer a { display: inline-block; padding: 3px 0; color: var(--ui-text-soft); text-decoration: none; }
 .footer a:hover { color: var(--ui-text); text-decoration: underline; text-underline-offset: 3px; }
 .legal { display: flex; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 20px; border-top: 1px solid var(--ui-line); color: var(--ui-text-soft); }
+.languages { display: flex; gap: 4px 16px; margin-left: auto; }
+.footer .languages a[aria-current] { color: var(--ui-text); }
 
 @media (max-width: 899px) { .footer { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) { .guides { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 767px) {
+  .guides { grid-template-columns: 1fr 1fr; }
+  .languages { width: 100%; margin-left: 0; }
+}

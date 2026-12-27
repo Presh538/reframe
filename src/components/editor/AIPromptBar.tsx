@@ -17,6 +17,7 @@ import { AI_PROMPT_LIMIT } from '@/lib/custom-animation/limits'
 import { topParts, type Part } from '@/lib/custom-animation/parts'
 import { buildSceneManifest } from '@/lib/custom-animation/scene'
 import { SPRING } from '@/lib/motion'
+import { useTouch } from '@/lib/viewport'
 import { useAiStore } from '@/lib/store/ai'
 import { liveSvgRef, useEditorStore } from '@/lib/store/editor'
 import { takeIncomingPrompt } from '@/lib/store/incoming-file'
@@ -51,6 +52,7 @@ export function AIPromptBar() {
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const conversationId = useRef<string | null>(null)
   const { toast } = useToast()
+  const touch = useTouch()
 
   const hasFile = useEditorStore(s => s.svgSource !== null)
   const artworkId = useEditorStore(s => s.artworkId)
@@ -292,7 +294,7 @@ export function AIPromptBar() {
                 rows={1}
                 className="ai-prompt-input"
                 aria-label="Describe how the artwork should move"
-                placeholder={parts.length ? `What should ${parts.length > 1 ? 'these parts' : 'it'} do?` : 'Describe the motion, or click a part'}
+                placeholder={parts.length ? `What should ${parts.length > 1 ? 'these parts' : 'it'} do?` : touch ? 'Describe the motion' : 'Describe the motion, or click a part'}
                 value={value}
                 maxLength={AI_PROMPT_LIMIT}
                 disabled={!hasFile}
@@ -366,12 +368,17 @@ function Ideas({ onPick }: { onPick: (text: string) => void }) {
 
 function PartList() {
   const chosen = useAiStore(s => s.parts)
+  const touch = useTouch()
   const { choose, setHint } = useAiStore.getState()
   const [all] = useState<Part[]>(() => (liveSvgRef.current ? topParts(liveSvgRef.current) : []))
   useEffect(() => () => setHint(null), [setHint])
   return (
     <>
-      <p className={styles.hint}>Click a part here or on the artwork. Hold Shift for more than one, and double-click to go inside a group.</p>
+      <p className={styles.hint}>
+        {touch
+          ? 'Tap parts here, or one on the artwork. Double-tap the artwork to go inside a group.'
+          : 'Click a part here or on the artwork. Hold Shift for more than one, and double-click to go inside a group.'}
+      </p>
       <div className={styles.parts} onPointerLeave={() => setHint(null)}>
         {all.map(part => (
           <Button
