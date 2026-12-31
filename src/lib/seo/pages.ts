@@ -92,11 +92,12 @@ export const THEMED_PATHS = [
 ]
 
 export const LEGAL_PAGES = [
+  { path: '/about',   updated: '2026-12-31' },
   { path: '/privacy', updated: '2026-12-26' },
   { path: '/terms',   updated: '2026-12-22' },
 ]
 
 /** When each homepage's indexable content (metadata, intro) last changed. */
-export const HOME_UPDATED: Record<Locale, string> = { en: '2026-12-27', es: '2026-12-27' }
+export const HOME_UPDATED: Record<Locale, string> = { en: '2026-12-31', es: '2026-12-31' }
 
 

@@ -55,17 +55,17 @@ export const es: SiteCopy = {
 
   footer: {
     line: 'Reframe da movimiento a tus SVG, en el navegador.',
-    all: 'Todas las guías', privacy: 'Privacidad (en inglés)', terms: 'Términos (en inglés)', languages: 'Idiomas',
+    all: 'Todas las guías', about: 'Acerca de (en inglés)', contact: 'Contacto', privacy: 'Privacidad (en inglés)', terms: 'Términos (en inglés)', languages: 'Idiomas',
   },
 
   start: {
     title: 'Anima cualquier SVG con una frase',
-    lead: 'Reframe es un animador de SVG gratuito con IA. Di cómo debe moverse y exporta un GIF, WebM, Lottie o SVG animado.',
+    lead: 'Para diseñadores y desarrolladores que necesitan animaciones sin After Effects. Di cómo debe moverse y exporta un GIF, WebM, Lottie o SVG animado.',
     promptLabel: 'Describe cómo debe moverse tu SVG',
     placeholder: 'Describe el movimiento, por ejemplo: dibuja el logo y luego rellénalo de color',
     drop: 'O arrastra un SVG aquí', next: 'Ahora elige el SVG que quieres animar',
     upload: 'Subir un SVG', choose: 'Elegir SVG y animar',
-    note: 'Pruébalo sin cuenta. El editor está en inglés, pero la IA te entiende en español.',
+    note: `Gratis y sin cuenta para probarlo. Con una cuenta gratuita, ${FREE_CLEAN_EXPORTS_PER_MONTH} exportaciones al mes sin marca de agua. El editor está en inglés, pero la IA te entiende en español.`,
     dropping: 'Suéltalo para abrirlo en el editor',
     samples: 'Animaciones de ejemplo', openSample: 'Abrir la animación «{name}» en el editor', open: 'Abrir',
     tooLarge: 'El archivo es demasiado grande. El límite es de 50 MB.', notSvg: 'El archivo debe ser un SVG (.svg)',
@@ -94,7 +94,7 @@ export const es: SiteCopy = {
 
   what: {
     title: '¿Qué es Reframe?',
-    text: 'Reframe es un animador de SVG online. Añades un logo, un icono o una ilustración, dices cómo debe moverse y lo exportas como GIF, WebM, Lottie, CSS o SVG animado. Funciona en el navegador, sin código y sin instalar nada.',
+    text: 'Reframe es un animador de SVG online, gratuito y con IA. Añades un logo, un icono o una ilustración, dices cómo debe moverse y lo exportas como GIF, WebM, Lottie, CSS o SVG animado. Funciona en el navegador, sin código y sin instalar nada.',
   },
 
   features: {

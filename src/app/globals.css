@@ -59,8 +59,9 @@
 
   /* Buttons, chips and sliders (components/ui). These suit the dark top bar,
      dialogs and pages. Other surfaces set data-buttons, further down. */
-  --btn-primary:              #D06523;
-  --btn-primary-hover:        #E07028;
+  /* Deeper than --accent, so white text on it is easy to read (4.7:1). */
+  --btn-primary:              #BC5618;
+  --btn-primary-hover:        #A94C13;
   --btn-secondary:            rgba(255, 255, 255, 0.05);
   --btn-secondary-hover:      rgba(255, 255, 255, 0.09);
   --btn-secondary-line:       rgba(255, 255, 255, 0.06);

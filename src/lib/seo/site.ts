@@ -1,4 +1,5 @@
 /** What every page of a language shares: its metadata, and the product described for search and answer engines. */
+import { LEGAL } from '@/components/legal/legal-config'
 import type { Metadata, Viewport } from 'next'
 import { getCopy } from '@/content'
 import { PRICE } from '@/lib/billing/offer'
@@ -119,6 +120,7 @@ export function siteJsonLd(locale: Locale) {
         logo: `${APP_URL}/logo.svg`,
         description: meta.organization,
         sameAs: ['https://www.producthunt.com/products/reframe-3'],
+        contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: LEGAL.contactEmail, url: `${APP_URL}/about` },
       },
       // Gives search results the site's name.
       {

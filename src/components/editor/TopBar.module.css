@@ -74,7 +74,7 @@
   height: 30px;
   padding: 0 13px;
   border-radius: var(--btn-radius);
-  background: linear-gradient(180deg, #D3631F, #C2540F);
+  background: linear-gradient(180deg, #BC5618, #AE4B0D);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -1px 0 rgba(0, 0, 0, 0.12), 0 2px 8px rgba(208, 101, 35, 0.35);
   color: #fff;
   font-weight: 600;

@@ -64,17 +64,17 @@ export const en = {
 
   footer: {
     line: 'Reframe turns still SVGs into motion, in your browser.',
-    all: 'All guides', privacy: 'Privacy', terms: 'Terms', languages: 'Languages',
+    all: 'All guides', about: 'About', contact: 'Contact', privacy: 'Privacy', terms: 'Terms', languages: 'Languages',
   },
 
   start: {
     title: 'Animate any SVG with a sentence',
-    lead: 'Reframe is a free AI SVG animator. Say how it should move, then export a GIF, WebM, Lottie or animated SVG.',
+    lead: 'For designers and developers who need motion without After Effects. Say how it should move, then export a GIF, WebM, Lottie or animated SVG.',
     promptLabel: 'Describe how your SVG should move',
     placeholder: 'Describe the motion, for example: draw the logo, then fill it with colour',
     drop: 'Or drop an SVG anywhere', next: 'Next, choose the SVG to animate',
     upload: 'Upload an SVG', choose: 'Choose SVG and animate',
-    note: 'No account needed to try it. Or open one of these.',
+    note: `Free to try, no account needed. A free account adds ${FREE_CLEAN_EXPORTS_PER_MONTH} exports a month without a watermark.`,
     dropping: 'Drop to open in the editor',
     samples: 'Sample animations', openSample: 'Open the {name} animation in the editor', open: 'Open',
     tooLarge: 'That file is too large. The limit is 50 MB.', notSvg: 'File must be an SVG (.svg)',
@@ -106,7 +106,7 @@ export const en = {
   what: {
     title: 'What is Reframe?',
     /** In one passage an answer engine can quote. */
-    text: 'Reframe is an online SVG animator. You add a logo, icon or illustration, say how it should move, and export it as a GIF, WebM, Lottie, CSS or animated SVG. It runs in your browser, with no code and nothing to install.',
+    text: 'Reframe is a free AI SVG animator that runs online. You add a logo, icon or illustration, say how it should move, and export it as a GIF, WebM, Lottie, CSS or animated SVG. There is no code to write and nothing to install.',
   },
 
   features: {

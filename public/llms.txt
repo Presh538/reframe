@@ -85,5 +85,6 @@ Designers, developers, and marketers who need animated logos, icons, and illustr
 
 ## Optional
 
+- [About Reframe](https://reframeo.com/about): who it is for, who runs it and how to get in touch
 - [Terms of Service](https://reframeo.com/terms): commercial use and refunds
 - [Privacy Policy](https://reframeo.com/privacy): what is stored and for how long
