@@ -131,7 +131,7 @@
   height: 36px;
   margin-bottom: 12px;
   border-radius: var(--btn-radius);
-  background: var(--accent);
+  background: var(--btn-primary);
   color: #fff;
 }
 

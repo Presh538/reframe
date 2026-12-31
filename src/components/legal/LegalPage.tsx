@@ -1,5 +1,5 @@
 /**
- * Shared layout for the Privacy Policy and Terms of Service.
+ * Shared layout for the Privacy Policy, Terms of Service and About page.
  * Server-rendered and crawlable, styled to match the SEO landing pages.
  */
 
@@ -11,7 +11,7 @@ import { LEGAL } from './legal-config'
 
 const wrap = { maxWidth: 720, margin: '0 auto', padding: '0 24px', boxSizing: 'border-box' as const }
 
-export function LegalPage({ title, effective, summary, children }: { title: string; effective: string; summary: string; children: ReactNode }) {
+export function LegalPage({ title, effective, summary, children }: { title: string; effective?: string; summary: string; children: ReactNode }) {
   return (
     <main className="scrollbar-thin legal" style={{ height: '100dvh', overflowY: 'auto', background: 'var(--bg)', color: 'var(--text)' }}>
       <style>{LEGAL_CSS}</style>
@@ -27,7 +27,7 @@ export function LegalPage({ title, effective, summary, children }: { title: stri
 
       <article style={{ ...wrap, padding: '40px 24px 64px' }}>
         <h1>{title}</h1>
-        <p className="legal-meta">Effective {effective}</p>
+        {effective && <p className="legal-meta">Effective {effective}</p>}
         <p className="legal-summary">{summary}</p>
         {children}
       </article>
@@ -35,6 +35,7 @@ export function LegalPage({ title, effective, summary, children }: { title: stri
       <footer style={{ borderTop: '1px solid var(--border)' }}>
         <nav aria-label="Legal" style={{ ...wrap, padding: '28px 24px 56px', display: 'flex', gap: 20, flexWrap: 'wrap', fontSize: 13 }}>
           <span style={{ color: 'var(--text-faint)' }}>© {new Date().getFullYear()} {LEGAL.product}</span>
+          <Link href="/about">About</Link>
           <Link href="/privacy">Privacy Policy</Link>
           <Link href="/terms">Terms of Service</Link>
           <a href={`mailto:${LEGAL.contactEmail}`}>Contact</a>

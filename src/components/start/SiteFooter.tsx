@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { LEGAL } from '@/components/legal/legal-config'
 import { getCopy } from '@/content'
 import { LOCALES, LOCALE_IDS, homePath, type Locale } from '@/lib/i18n'
 import { guideGroups, versionsOf, type GuideId } from '@/lib/seo/pages'
@@ -8,7 +9,7 @@ import styles from './SiteFooter.module.css'
 export function SiteFooter({ locale, guide }: { locale: Locale; guide: GuideId | null }) {
   const { footer: copy, nav } = getCopy(locale)
   const versions = versionsOf(guide)
-  /** The legal pages are in English only. */
+  /** These pages are in English only. */
   const legal = locale === 'en' ? undefined : 'en'
   return (
     <footer className={styles.footer}>
@@ -26,6 +27,8 @@ export function SiteFooter({ locale, guide }: { locale: Locale; guide: GuideId |
       </nav>
       <div className={styles.legal}>
         <span>© {new Date().getFullYear()} Reframe</span>
+        <Link href="/about" hrefLang={legal}>{copy.about}</Link>
+        <a href={`mailto:${LEGAL.contactEmail}`}>{copy.contact}</a>
         <Link href="/privacy" hrefLang={legal}>{copy.privacy}</Link>
         <Link href="/terms" hrefLang={legal}>{copy.terms}</Link>
         <a href="https://www.producthunt.com/products/reframe-3" target="_blank" rel="noopener">Product Hunt</a>

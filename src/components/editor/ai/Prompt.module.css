@@ -156,7 +156,7 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.row[aria-current] .number { background: var(--accent); color: #fff; }
+.row[aria-current] .number { background: var(--btn-primary); color: #fff; }
 .version { display: grid; min-width: 0; }
 .version > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .version strong { color: var(--ui-text); font-weight: 500; }
